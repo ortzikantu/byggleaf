@@ -1,4 +1,5 @@
-{# 首页使用的文章流。 #}
+{# 首页使用的文章流：标题级别跟随分区标题。 #}
+{% set title_tag = 'h3' if pagination.current_page == 1 else 'h2' %}
 {% if posts %}
 <ol class="post-list">
   {% for post in posts %}
@@ -7,7 +8,7 @@
       <p class="post-meta">
         <time datetime="{{ post.date.isoformat() }}">{{ post.date|datefmt }}</time>
       </p>
-      <h2 class="post-list-title"><a href="{{ url(post.url) }}">{{ post.title }}</a></h2>
+      <{{ title_tag }} class="post-list-title"><a href="{{ url(post.url) }}">{{ post.title }}</a></{{ title_tag }}>
       {% if post.summary %}
       <p class="post-summary">{{ post.summary }}</p>
       {% endif %}

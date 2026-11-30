@@ -22,7 +22,9 @@
   --rule-thick: 2px;
   --wash: rgba(143, 168, 137, 0.14);
   --paper-deep: #ECE7DA;
-  --muted-ink: rgba(36, 61, 50, 0.68);
+  --muted-ink: rgba(36, 61, 50, 0.74);
+  --color-terracotta-ink: #9E5C36;
+  --color-leaf-line: #748E6D;
 
   /* 报头式首屏专用：双色调、墨块与网点 */
   --hero-tint: #243d32;
@@ -99,10 +101,10 @@ body {
   display: inline-block;
   padding-block: 0.2rem;
   color: var(--color-forest-ink);
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.14em;
-  line-height: 1.4;
+  line-height: 1.5;
   text-decoration: none;
   text-transform: uppercase;
   border-bottom: var(--rule-thick) solid transparent;
@@ -129,8 +131,8 @@ h4 {
   margin: 0;
   color: var(--color-forest-ink);
   font-weight: 700;
-  line-height: 1.16;
-  letter-spacing: -0.018em;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
   text-wrap: balance;
 }
 
@@ -140,13 +142,13 @@ p {
 
 a {
   color: var(--color-forest-ink);
-  text-decoration-color: var(--color-living-leaf);
+  text-decoration-color: var(--color-leaf-line);
   text-decoration-thickness: 1px;
   text-underline-offset: 0.19em;
 }
 
 a:hover {
-  color: var(--color-terracotta);
+  color: var(--color-terracotta-ink);
   text-decoration-color: currentColor;
 }
 
@@ -177,7 +179,7 @@ a:hover {
   max-width: 48ch;
   margin: 0.9rem 0 0;
   color: var(--color-graphite-ink);
-  font-size: 0.96em;
+  font-size: 0.95em;
   line-height: 1.66;
 }
 
@@ -252,7 +254,7 @@ a:hover {
   padding: 0.34rem 0.6rem;
   color: var(--hero-caption-ink);
   font-size: 0.72rem;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   line-height: 1.5;
   text-shadow:
     0 1px 3px rgba(0, 0, 0, 0.62),
@@ -295,7 +297,7 @@ a:hover {
   font-size: 0.9rem;
   font-weight: 700;
   letter-spacing: 0.14em;
-  line-height: 1.4;
+  line-height: 1.5;
   text-transform: uppercase;
 }
 
@@ -382,14 +384,14 @@ a:hover {
   font-size: inherit;
   font-weight: 400;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.06em;
 }
 
 .post-list-title {
   font-size: clamp(1.15rem, 1.05rem + 0.3vw, 1.32rem);
   font-weight: 700;
   letter-spacing: -0.015em;
-  line-height: 1.35;
+  line-height: 1.3;
 }
 
 .post-list-title a {
@@ -397,7 +399,7 @@ a:hover {
 }
 
 .post-list-title a:hover {
-  color: var(--color-terracotta);
+  color: var(--color-terracotta-ink);
 }
 
 .post-summary {
@@ -405,7 +407,7 @@ a:hover {
   margin: 0.62rem 0 0;
   color: var(--color-graphite-ink);
   font-size: 0.95em;
-  line-height: 1.68;
+  line-height: 1.66;
 }
 
 .empty-state {
@@ -432,7 +434,7 @@ a:hover {
 }
 
 .pagination a:hover {
-  color: var(--color-terracotta);
+  color: var(--color-terracotta-ink);
 }
 
 .pagination-prev {
@@ -451,7 +453,7 @@ a:hover {
   color: var(--muted-ink);
   font-size: 0.78rem;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.06em;
   text-align: center;
   white-space: nowrap;
 }
@@ -478,8 +480,8 @@ a:hover {
 .project-name {
   font-size: clamp(1rem, 0.97rem + 0.18vw, 1.08rem);
   font-weight: 700;
-  letter-spacing: -0.008em;
-  line-height: 1.35;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
 }
 
 .project-name a {
@@ -487,14 +489,14 @@ a:hover {
 }
 
 .project-name a:hover {
-  color: var(--color-terracotta);
+  color: var(--color-terracotta-ink);
 }
 
 .project-description {
   margin: 0.32rem 0 0;
   color: var(--muted-ink);
-  font-size: 0.92em;
-  line-height: 1.6;
+  font-size: 0.95em;
+  line-height: 1.66;
 }
 
 /* --------------------------------------------------------------------------
@@ -511,7 +513,7 @@ a:hover {
   font-size: clamp(1.55rem, 1.3rem + 1.5vw, 2.1rem);
   font-weight: 700;
   letter-spacing: -0.015em;
-  line-height: 1.28;
+  line-height: 1.3;
 }
 
 .page-intro {
@@ -535,7 +537,7 @@ a:hover {
   font-size: clamp(1.55rem, 1.3rem + 1.5vw, 2.1rem);
   font-weight: 700;
   letter-spacing: -0.015em;
-  line-height: 1.28;
+  line-height: 1.3;
 }
 
 .post-header .post-meta {
@@ -556,7 +558,7 @@ a:hover {
 
 .prose p,
 .prose li {
-  line-height: 1.78;
+  line-height: 1.72;
 }
 
 .prose h1,
@@ -593,7 +595,7 @@ a:hover {
 }
 
 .prose li::marker {
-  color: var(--color-terracotta);
+  color: var(--color-terracotta-ink);
   font-weight: 700;
 }
 
@@ -609,7 +611,7 @@ a:hover {
 .prose blockquote {
   margin-inline: 0;
   padding: 0.25rem 0 0.25rem 1.25rem;
-  border-left: 2px solid var(--color-terracotta);
+  border-left: var(--rule-thick) solid var(--color-terracotta);
   color: var(--color-forest-ink);
   font-style: italic;
 }
@@ -652,8 +654,8 @@ a:hover {
 .prose figcaption {
   margin-block-start: 0.7rem;
   color: var(--muted-ink);
-  font-size: 0.82rem;
-  line-height: 1.55;
+  font-size: 0.78rem;
+  line-height: 1.5;
   text-align: center;
 }
 
@@ -672,7 +674,7 @@ a:hover {
   background: var(--paper-deep);
   border: 1px solid var(--rule);
   border-radius: 2px;
-  line-height: 1.55;
+  line-height: 1.5;
   tab-size: 2;
 }
 
@@ -688,7 +690,7 @@ a:hover {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.92rem;
-  line-height: 1.55;
+  line-height: 1.5;
 }
 
 .prose th,
@@ -714,7 +716,7 @@ a:hover {
   padding-block-start: 1.2rem;
   border-top: 1px solid var(--rule);
   font-size: 0.82rem;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
 }
 
 .post-nav-slot-older {
@@ -729,14 +731,14 @@ a:hover {
 /* 首页是中间那一格，不抢两侧的方向感。 */
 .post-nav-home {
   color: var(--muted-ink);
-  font-size: 0.7rem;
-  letter-spacing: 0.13em;
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
 .post-footer-nav a:hover,
 .post-footer-nav a:focus-visible {
-  color: var(--color-terracotta);
+  color: var(--color-terracotta-ink);
 }
 
 .post-license {
@@ -744,8 +746,8 @@ a:hover {
   padding-block-start: 1.1rem;
   border-top: 1px solid var(--rule);
   color: var(--muted-ink);
-  font-size: 0.76rem;
-  letter-spacing: 0.045em;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
 }
 
 .post-license-mark {
@@ -762,7 +764,7 @@ a:hover {
 .post-license a:hover,
 .post-license a:focus-visible {
   border-color: currentColor;
-  color: var(--color-terracotta);
+  color: var(--color-terracotta-ink);
 }
 
 /* --------------------------------------------------------------------------
@@ -773,7 +775,7 @@ a:hover {
   padding-block: 1.6rem 2.4rem;
   border-top: 1px solid var(--rule);
   color: var(--muted-ink);
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   line-height: 1.6;
 }
 
@@ -786,7 +788,7 @@ a:hover {
 }
 
 .colophon {
-  letter-spacing: 0.025em;
+  letter-spacing: 0.06em;
 }
 
 .colophon-note {
@@ -813,7 +815,7 @@ a:hover {
 
 .footer-links a:hover,
 .footer-links a:focus-visible {
-  color: var(--color-terracotta);
+  color: var(--color-terracotta-ink);
 }
 
 .skip-link {
@@ -885,6 +887,8 @@ a:hover {
     --wash: rgba(166, 190, 156, 0.1);
     --paper-deep: #1B231D;
     --muted-ink: rgba(233, 228, 216, 0.62);
+    --color-terracotta-ink: #D4885B;
+    --color-leaf-line: #A6BE9C;
 
     --hero-tint: #0C120E;
     --hero-image-filter: grayscale(1) contrast(1.02) brightness(0.8);
@@ -911,7 +915,9 @@ a:hover {
     --color-terracotta: #C47B52;
     --rule: rgba(143, 168, 137, 0.42);
     --paper-deep: #ECE7DA;
-    --muted-ink: rgba(36, 61, 50, 0.68);
+    --muted-ink: rgba(36, 61, 50, 0.74);
+    --color-terracotta-ink: #9E5C36;
+    --color-leaf-line: #748E6D;
   }
 
   html {
