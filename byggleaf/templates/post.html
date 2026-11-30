@@ -48,11 +48,11 @@
 {% if newer_post or older_post %}
 <nav class="post-footer-nav" aria-label="{{ ui('post_navigation') }}">
   <span class="post-nav-slot post-nav-slot-newer">
-    {%- if newer_post %}<a href="{{ url(newer_post.url) }}" rel="next">← {{ ui('nav_newer') }}</a>{% endif -%}
+    {%- if newer_post %}<a href="{{ url(newer_post.url) }}" rel="next">← {{ ui('newer') }}</a>{% endif -%}
   </span>
   <a class="post-nav-home" href="{{ url('/') }}">{{ ui('home') }}</a>
   <span class="post-nav-slot post-nav-slot-older">
-    {%- if older_post %}<a href="{{ url(older_post.url) }}" rel="prev">{{ ui('nav_older') }} →</a>{% endif -%}
+    {%- if older_post %}<a href="{{ url(older_post.url) }}" rel="prev">{{ ui('older') }} →</a>{% endif -%}
   </span>
 </nav>
 {% endif %}

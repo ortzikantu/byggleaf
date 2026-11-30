@@ -12,7 +12,7 @@
   --color-graphite-ink: #303832;
   --color-terracotta: #C47B52;
 
-  --font-serif: Georgia, "Songti SC", "Noto Serif CJK SC",
+  --font-serif: Georgia, "Noto Serif", "Songti SC", "Noto Serif CJK SC",
     "Source Han Serif SC", "Times New Roman", serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas,
     "Liberation Mono", monospace;
@@ -28,8 +28,7 @@
   --hero-tint: #243d32;
   --hero-image-filter: grayscale(1) contrast(1.06) brightness(0.94);
   --hero-dot: rgba(36, 61, 50, 0.5);
-  --plate-bg: #243d32;
-  --plate-muted: rgba(244, 240, 230, 0.82);
+  --hero-caption-ink: rgba(244, 240, 230, 0.95);
 }
 
 
@@ -129,7 +128,7 @@ h3,
 h4 {
   margin: 0;
   color: var(--color-forest-ink);
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.16;
   letter-spacing: -0.018em;
   text-wrap: balance;
@@ -167,10 +166,10 @@ a:hover {
 
 /* 首屏与文章列表同族：同一衬线、同一字重与字距，只放大字号。 */
 .hero h1 {
-  font-size: clamp(2rem, 1.52rem + 2.5vw, 2.95rem);
-  font-weight: 600;
-  line-height: 1.22;
-  letter-spacing: -0.012em;
+  font-size: clamp(1.85rem, 1.5rem + 2.2vw, 2.6rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
 }
 
 /* 副标题与列表摘要同字号、同色、同行高，读起来是同一层文字。 */
@@ -251,12 +250,13 @@ a:hover {
   max-width: 78%;
   margin: 0;
   padding: 0.34rem 0.6rem;
-  background: var(--plate-bg);
-  color: var(--plate-muted);
+  color: var(--hero-caption-ink);
   font-size: 0.72rem;
   letter-spacing: 0.05em;
   line-height: 1.5;
-  border-start-start-radius: 0.375rem;
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.62),
+    0 0 1px rgba(0, 0, 0, 0.5);
 }
 
 /* 只给屏幕阅读器的标题：视觉上不出现，结构上仍是页面唯一 H1。 */
@@ -292,9 +292,9 @@ a:hover {
   align-items: center;
   gap: 0.7rem;
   color: var(--color-forest-ink);
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   font-weight: 700;
-  letter-spacing: 0.13em;
+  letter-spacing: 0.14em;
   line-height: 1.4;
   text-transform: uppercase;
 }
@@ -310,10 +310,10 @@ a:hover {
 
 /* 分页页没有首屏图，标题要大一点才撑得住版面。 */
 .section-heading h1 {
-  font-size: clamp(1.55rem, 1.3rem + 1.6vw, 2.15rem);
-  font-weight: 600;
-  letter-spacing: 0.09em;
-  line-height: 1.28;
+  font-size: clamp(1.45rem, 1.25rem + 1.3vw, 1.9rem);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.3;
 }
 
 /* 分页页不画短杠、不放计数，靠留白撑版面。 */
@@ -354,8 +354,8 @@ a:hover {
   color: var(--muted-ink);
   font-family: var(--font-mono);
   font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
+  font-weight: 500;
+  letter-spacing: 0.12em;
   line-height: 1.5;
   text-transform: uppercase;
 }
@@ -386,10 +386,10 @@ a:hover {
 }
 
 .post-list-title {
-  font-size: clamp(1.16rem, 1.08rem + 0.38vw, 1.38rem);
-  font-weight: 600;
-  letter-spacing: -0.012em;
-  line-height: 1.32;
+  font-size: clamp(1.15rem, 1.05rem + 0.3vw, 1.32rem);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.35;
 }
 
 .post-list-title a {
@@ -404,8 +404,8 @@ a:hover {
   max-width: none;
   margin: 0.62rem 0 0;
   color: var(--color-graphite-ink);
-  font-size: 0.96em;
-  line-height: 1.66;
+  font-size: 0.95em;
+  line-height: 1.68;
 }
 
 .empty-state {
@@ -477,7 +477,7 @@ a:hover {
 
 .project-name {
   font-size: clamp(1rem, 0.97rem + 0.18vw, 1.08rem);
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: -0.008em;
   line-height: 1.35;
 }
@@ -508,9 +508,10 @@ a:hover {
 }
 
 .page-title {
-  font-size: clamp(1.6rem, 1.3rem + 1.7vw, 2.35rem);
-  font-weight: 500;
-  letter-spacing: -0.02em;
+  font-size: clamp(1.55rem, 1.3rem + 1.5vw, 2.1rem);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.28;
 }
 
 .page-intro {
@@ -531,9 +532,10 @@ a:hover {
 }
 
 .post-title {
-  font-size: clamp(1.6rem, 1.3rem + 1.7vw, 2.35rem);
-  font-weight: 500;
-  letter-spacing: -0.02em;
+  font-size: clamp(1.55rem, 1.3rem + 1.5vw, 2.1rem);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.28;
 }
 
 .post-header .post-meta {
@@ -887,8 +889,6 @@ a:hover {
     --hero-tint: #0C120E;
     --hero-image-filter: grayscale(1) contrast(1.02) brightness(0.8);
     --hero-dot: rgba(8, 12, 9, 0.45);
-    --plate-bg: #E7E1D3;
-    --plate-muted: rgba(22, 32, 26, 0.72);
   }
 
   html {

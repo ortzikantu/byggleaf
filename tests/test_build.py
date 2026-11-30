@@ -644,7 +644,7 @@ class BuildTests(unittest.TestCase):
         self.assertIn(">首页</a>", home)
         self.assertIn(">关于</a>", home)
         self.assertIn("跳到正文", home)
-        self.assertIn("写作", home)
+        self.assertIn("文章", home)
         self.assertIn("项目", home)
         self.assertIn(f"由 ByggLeaf {VERSION} 生成", home)
 
@@ -660,7 +660,7 @@ class BuildTests(unittest.TestCase):
         self.assertIn('<html lang="zh-HK">', home)
         self.assertIn(">首頁</a>", home)
         self.assertIn(">關於</a>", home)
-        self.assertIn("寫作", home)
+        self.assertIn("文章", home)
         self.assertIn("產生", home)
 
     def test_posts_render_newest_first(self) -> None:
