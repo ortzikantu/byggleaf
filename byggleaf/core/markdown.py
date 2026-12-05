@@ -97,6 +97,41 @@ class _BaseurlExtension(Extension):
         )
 
 
+# 顶层列表项；缩进的嵌套项不动，避免打断已有的层级。
+_TOP_LIST_RE = re.compile(r"^(?:[-*+]|\d{1,9}[.)])\s+")
+_ANY_LIST_RE = re.compile(r"^\s*(?:[-*+]|\d{1,9}[.)])\s+")
+_FENCE_RE = re.compile(r"^\s*(?:```|~~~)")
+
+
+def normalize_list_breaks(text: str) -> str:
+    """给紧贴段落的列表补一个空行。
+
+    Python-Markdown 要求列表前有空行，否则 ``- `` 会被当成普通文字。作者
+    经常写成「说明：\n- 第一项」，这里补一行空白，解析结果才符合直觉。
+    代码块和嵌套列表保持原样。
+    """
+
+    lines = text.split("\n")
+    out: list[str] = []
+    in_fence = False
+    for line in lines:
+        if _FENCE_RE.match(line):
+            in_fence = not in_fence
+            out.append(line)
+            continue
+        previous = out[-1] if out else ""
+        if (
+            not in_fence
+            and _TOP_LIST_RE.match(line)
+            and previous.strip()
+            and not _ANY_LIST_RE.match(previous)
+            and not previous.lstrip().startswith(("#", ">", "|"))
+        ):
+            out.append("")
+        out.append(line)
+    return "\n".join(out)
+
+
 def render_markdown(text: str, *, baseurl: str = "") -> str:
     """渲染为 HTML5 片段，并把 baseurl 应用到本地 URL。"""
 
@@ -104,7 +139,7 @@ def render_markdown(text: str, *, baseurl: str = "") -> str:
         extensions=["extra", "sane_lists", _BaseurlExtension(baseurl)],
         output_format="html5",
     )
-    return renderer.convert(text)
+    return renderer.convert(normalize_list_breaks(text))
 
 
 def _read_text(path: Path) -> str:

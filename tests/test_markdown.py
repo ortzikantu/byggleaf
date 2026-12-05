@@ -377,6 +377,27 @@ class FrontMatterErrorTests(unittest.TestCase):
         self.assertEqual(post.meta["cover"], "leaf.png")
         self.assertEqual(post.meta["title"], "X")
 
+    def test_list_immediately_after_a_paragraph_is_recognised(self) -> None:
+        html = render_markdown("说明：\n- 第一项\n- 第二项\n")
+        self.assertIn("<ul>", html)
+        self.assertIn("<li>第一项</li>", html)
+        self.assertNotIn("说明：\n- 第一项", html)
+
+    def test_existing_blank_line_before_a_list_still_works(self) -> None:
+        html = render_markdown("说明：\n\n- 第一项\n")
+        self.assertIn("<ul>", html)
+        self.assertIn("<li>第一项</li>", html)
+
+    def test_fenced_code_is_not_treated_as_a_list(self) -> None:
+        html = render_markdown("```\n- 不是列表\n```\n")
+        self.assertNotIn("<ul>", html)
+        self.assertIn("- 不是列表", html)
+
+    def test_ordered_list_after_a_paragraph_is_recognised(self) -> None:
+        html = render_markdown("步骤：\n1. 一\n2. 二\n")
+        self.assertIn("<ol>", html)
+        self.assertIn("<li>一</li>", html)
+
     def test_timezone_aware_dates_sort_in_utc(self) -> None:
         post = parse_post(
             self.write(

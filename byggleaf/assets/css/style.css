@@ -589,11 +589,45 @@ a:hover {
 
 .prose ul,
 .prose ol {
-  padding-inline-start: 1.35em;
+  padding-inline-start: 1.6em;
 }
 
 .prose li + li {
-  margin-block-start: 0.42em;
+  margin-block-start: 0.5em;
+}
+
+/* 列表与站点同一语气：陶土色的短杠与衬线数字，缩进交给 padding。 */
+.prose ul {
+  list-style: none;
+}
+
+.prose ul > li {
+  position: relative;
+}
+
+.prose ul > li::before {
+  content: "–";
+  position: absolute;
+  inset-inline-start: -1em;
+  color: var(--color-terracotta-ink);
+  font-weight: 700;
+}
+
+.prose ul ul {
+  padding-inline-start: 1.25em;
+}
+
+.prose ul ul > li::before {
+  content: "·";
+}
+
+.prose ol {
+  list-style: decimal;
+}
+
+.prose ol > li::marker {
+  color: var(--color-terracotta-ink);
+  font-weight: 700;
 }
 
 .prose li::marker {
