@@ -94,6 +94,7 @@ byggleaf serve
 my-garden/
 ├── byggleaf.toml
 ├── .gitignore        # 忽略 public/、.venv/、build/ 等，只让源文件进版本库
+├── static/           # 原样复制到 /static/：pgp.asc 就是 /static/pgp.asc
 ├── assets/
 │   ├── img/          # 图片；favicon.ico 在这里才显示图标
 │   ├── video/
@@ -291,6 +292,21 @@ public/404.html
 - 打印时强制回到浅色纸墨，系统是深色也不会印出反白字。
 
 没有开关，也没有存储偏好——只看系统设置。
+
+### 静态文件
+
+`static/` 里的文件会**原样复制到 `/static/`**，用来放需要给读者直接下载的东西：
+
+```text
+static/pgp.asc            ->  /static/pgp.asc
+static/files/notes.pdf    ->  /static/files/notes.pdf
+```
+
+在文章里写 `<a href="/static/pgp.asc" download>` 就行，不用挂 CDN，也不用把文件塞进
+`assets/`（那些只会被复制到 `assets/` 下）。
+
+放进独立子目录的好处是不和生成物抢路径：`static/index.html` 只是 `/static/index.html`，
+不会碰到首页，构建期也不需要任何冲突检测。
 
 ### 站点图标
 

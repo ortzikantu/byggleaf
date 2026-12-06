@@ -142,6 +142,8 @@ def _cmd_build(options: cli.BuildOptions) -> int:
     console.item("posts", str(result.posts))
     console.item("pages", str(result.pages))
     console.item("assets", str(result.assets))
+    if result.static:
+        console.item("static", str(result.static))
     if result.favicon:
         console.item("favicon", result.favicon)
     for note in result.notes:

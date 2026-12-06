@@ -58,6 +58,13 @@ class AppTests(unittest.TestCase):
         self.assertIn(VERSION, output)
         self.assertIn("  version", output)
 
+    def test_build_summary_reports_static_files(self) -> None:
+        self.assertEqual(self.run_app("init")[0], 0)
+        (self.root / "static" / "pgp.asc").write_text("KEY", encoding="utf-8")
+        code, output, error = self.run_app("build")
+        self.assertEqual(code, 0, error)
+        self.assertIn("static", output)
+
     def test_build_with_drafts_flag_reports_them(self) -> None:
         self.assertEqual(self.run_app("init")[0], 0)
         code, output, error = self.run_app("build", "--drafts")

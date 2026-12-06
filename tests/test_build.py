@@ -41,6 +41,7 @@ class ScaffoldTests(unittest.TestCase):
             "content/about/index.md",
             "content/statement/index.md",
             "assets/img/favicon.ico",
+            "static",
             "assets/img",
             "assets/video",
             "assets/audio",
@@ -292,6 +293,35 @@ class BuildTests(unittest.TestCase):
         # 文章页的 head 仍用站点标题拼接。
         self.assertIn("<title>Hello, World · Head Title</title>",
                       self.read("posts/hello-world/index.html"))
+
+    def test_static_files_are_copied_under_the_static_path(self) -> None:
+        static = self.root / "static"
+        static.mkdir(exist_ok=True)
+        (static / "pgp.asc").write_text("KEY", encoding="utf-8")
+        (static / "downloads").mkdir()
+        (static / "downloads" / "note.txt").write_text("hi", encoding="utf-8")
+
+        result = self.build()
+        self.assertEqual(result.static, 2)
+        self.assertEqual(self.read("static/pgp.asc"), "KEY")
+        self.assertEqual(self.read("static/downloads/note.txt"), "hi")
+        self.assertFalse((self.root / "public/pgp.asc").exists())
+
+    def test_static_index_does_not_shadow_the_home_page(self) -> None:
+        static = self.root / "static"
+        static.mkdir(exist_ok=True)
+        (static / "index.html").write_text("hijack", encoding="utf-8")
+
+        result = self.build()
+        self.assertEqual(result.static, 1)
+        self.assertNotIn("hijack", self.read("index.html"))
+        self.assertEqual(self.read("static/index.html"), "hijack")
+        self.assertFalse(result.notes)
+
+    def test_absent_static_directory_is_fine(self) -> None:
+        shutil.rmtree(self.root / "static")
+        result = self.build()
+        self.assertEqual(result.static, 0)
 
     def test_footer_links_render_external_and_internal(self) -> None:
         config_path = self.root / "byggleaf.toml"

@@ -61,6 +61,7 @@ class BuildResult:
     posts: int
     pages: int
     assets: int
+    static: int
     favicon: str | None
     duration_seconds: float
     notes: tuple[str, ...] = ()
@@ -131,6 +132,7 @@ class Builder:
         self.include_drafts = include_drafts
         self.content_dir = self.root / "content"
         self.assets_dir = self.root / "assets"
+        self.static_dir = self.root / "static"
         self.output_dir = self.root / "public"
         self.notes: list[str] = []
         try:
@@ -191,7 +193,7 @@ class Builder:
                 staging = Path(directory)
                 # 临时目录默认 0700；发布出去的页面应保持可读。
                 staging.chmod(0o755)
-                assets = self._materialize(staging, prepared)
+                assets, static = self._materialize(staging, prepared)
                 self._publish(staging)
         except (BuildError, KeyboardInterrupt, SystemExit):
             raise
@@ -203,6 +205,7 @@ class Builder:
             posts=len(prepared.posts),
             pages=len(prepared.pages),
             assets=assets,
+            static=static,
             favicon=prepared.favicon,
             duration_seconds=time.perf_counter() - started,
             notes=tuple(self.notes),
@@ -233,14 +236,14 @@ class Builder:
             files=tuple(files),
         )
 
-    def _materialize(self, staging: Path, prepared: PreparedSite) -> int:
-        """复制资源，把预渲染的 HTML 写入 staging 目录。"""
+    def _materialize(self, staging: Path, prepared: PreparedSite) -> tuple[int, int]:
+        """复制资源与 static/，把预渲染的 HTML 写入 staging 目录。"""
 
         assets = self._copy_stylesheet(staging)
         assets += self._copy_user_assets(staging)
         for rendered in prepared.files:
             self._write_output(staging, rendered.relative_path, rendered.content)
-        return assets
+        return assets, self._copy_static(staging)
 
     # -- 校验与文件系统 -----------------------------------------------------
 
@@ -348,6 +351,18 @@ class Builder:
             shutil.copytree(source, target, dirs_exist_ok=True)
             copied += sum(1 for item in source.rglob("*") if item.is_file())
         return copied
+
+    def _copy_static(self, staging: Path) -> int:
+        """把 static/ 整个复制到站点的 /static/ 下。
+
+        放进子目录就不必和生成的文件抢路径：``static/pgp.asc`` 是
+        ``/static/pgp.asc``，不会碰到首页或 feed。
+        """
+
+        if not self.static_dir.is_dir():
+            return 0
+        shutil.copytree(self.static_dir, staging / "static", dirs_exist_ok=True)
+        return sum(1 for item in self.static_dir.rglob("*") if item.is_file())
 
     # -- 内容发现 -----------------------------------------------------------
 

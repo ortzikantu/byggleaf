@@ -107,6 +107,7 @@ CONTENT_FILES: dict[Path, str] = {
 }
 
 CONTENT_DIRECTORIES: tuple[Path, ...] = (
+    Path("static"),
     Path("assets/img"),
     Path("assets/video"),
     Path("assets/audio"),
