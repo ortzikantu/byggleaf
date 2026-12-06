@@ -1,0 +1,34 @@
+{# 文章列表（/posts/）：全部文章，按年份分组。 #}
+{% extends "base.html" %}
+
+{% block content %}
+<section class="posts-index">
+  <header class="page-header">
+    <h1 class="page-title" id="posts-title">{{ ui('writing') }}<span class="section-count">({{ post_count }})</span></h1>
+  </header>
+
+  {% for year, year_posts in years %}
+  <section class="posts-year" aria-labelledby="year-{{ year }}">
+    <div class="section-heading section-heading--year">
+      <h2 class="posts-year-title" id="year-{{ year }}">{{ year }}</h2>
+    </div>
+    {% set title_tag = 'h3' %}
+    {% set show_summary = false %}
+    {% set posts = year_posts %}
+    {% include "postlist.html" %}
+  </section>
+  {% endfor %}
+
+  {% if pagination.total_pages > 1 %}
+  <nav class="pagination" aria-label="{{ ui('post_pagination') }}">
+    {% if pagination.previous_url %}
+    <a class="pagination-prev" href="{{ url(pagination.previous_url) }}" rel="prev">{{ ui('newer') }}</a>
+    {% endif %}
+    <span class="pagination-status" aria-label="{{ ui('page_of', current=pagination.current_page, total=pagination.total_pages) }}">{{ pagination.current_page }} / {{ pagination.total_pages }}</span>
+    {% if pagination.next_url %}
+    <a class="pagination-next" href="{{ url(pagination.next_url) }}" rel="next">{{ ui('older') }}</a>
+    {% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% endblock %}

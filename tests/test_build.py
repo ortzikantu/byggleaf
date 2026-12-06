@@ -13,7 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 from byggleaf.core import scaffold
-from byggleaf.core.builder import Builder, BuildError
+from byggleaf.core.builder import Builder, BuildError, OutputFile
 from byggleaf.core.config import Config, Site, load_config
 from byggleaf.core.jinja import TemplateError
 from byggleaf.core.locales import LocaleError
@@ -323,6 +323,43 @@ class BuildTests(unittest.TestCase):
         result = self.build()
         self.assertEqual(result.static, 0)
 
+    def test_posts_page_paginates_at_twelve_and_repeats_the_year(self) -> None:
+        for index in range(13):
+            self.write_post(f"p{index:02d}.md", f"P{index}", "2024-06-01")
+        self.build()
+
+        first = self.read("posts/index.html")
+        second = self.read("posts/page/2/index.html")
+        self.assertIn('href="https://example.com/posts/page/2/" rel="next"', first)
+        self.assertEqual(first.count('class="post-list-title"'), 12)
+        self.assertEqual(second.count('class="post-list-title"'), 2)
+        self.assertIn('id="year-2024"', first)
+        self.assertIn('id="year-2024"', second)
+
+    def test_duplicate_output_paths_are_rejected(self) -> None:
+        builder = Builder(self.root, load_config(self.root / "byggleaf.toml"))
+        files = [
+            OutputFile(Path("index.html"), "a"),
+            OutputFile(Path("index.html"), "b"),
+        ]
+        with self.assertRaisesRegex(BuildError, "output path conflict"):
+            builder._assert_unique_outputs(files)
+
+    def test_keywords_are_rendered_on_every_page(self) -> None:
+        config_path = self.root / "byggleaf.toml"
+        config_path.write_text(
+            config_path.read_text(encoding="utf-8").replace(
+                "posts_per_page = 5",
+                'posts_per_page = 5\nkeywords = "garden, notes"',
+            ),
+            encoding="utf-8",
+        )
+        self.build()
+
+        expected = '<meta name="keywords" content="garden, notes">'
+        self.assertIn(expected, self.read("index.html"))
+        self.assertIn(expected, self.read("posts/hello-world/index.html"))
+        self.assertIn(expected, self.read("about/index.html"))
     def test_footer_links_render_external_and_internal(self) -> None:
         config_path = self.root / "byggleaf.toml"
         config_path.write_text(
@@ -346,20 +383,23 @@ class BuildTests(unittest.TestCase):
             'class="post-nav-home" href="https://example.com/">Home</a>', post
         )
 
-    def test_writing_heading_carries_the_post_count_on_every_page(self) -> None:
+    def test_posts_page_lists_every_post_with_a_count(self) -> None:
         self.write_post("second.md", "Second", "2026-01-02")
         self.set_posts_per_page(1)
         self.build()
 
-        first = self.read("index.html")
-        second = self.read("page/2/index.html")
-        self.assertIn('<span class="section-count">(2)</span>', first)
-        # 分页页不重复计数，也不画短杠。
-        self.assertNotIn("section-count", second)
-        self.assertIn('class="section-heading section-heading--page"', second)
-        # 首页有 hero 的 H1，所以分区用 H2；分页后分区自己就是 H1。
-        self.assertIn('<h2 id="writing-title">', first)
-        self.assertIn('<h1 id="writing-title">', second)
+        home = self.read("index.html")
+        self.assertIn('<h2 id="posts-title">', home)
+        self.assertNotIn("section-count", home)
+        self.assertIn('href="https://example.com/posts/"', home)
+
+        posts_page = self.read("posts/index.html")
+        self.assertIn('<h1 class="page-title" id="posts-title">', posts_page)
+        self.assertIn('<span class="section-count">(2)</span>', posts_page)
+        self.assertIn("Second", posts_page)
+        self.assertIn("Hello, World", posts_page)
+        self.assertIn('class="section-heading section-heading--year"', posts_page)
+        self.assertNotIn("pagination-next", posts_page)
 
     def test_newer_link_sits_left_and_older_sits_right(self) -> None:
         self.write_post("older.md", "Older", "2024-01-01")
@@ -368,14 +408,12 @@ class BuildTests(unittest.TestCase):
 
         newest = self.read("posts/newer/index.html")
         self.assertIn('rel="prev"', newest)
-        self.assertIn("Older →", newest)
+        self.assertIn("Older", newest)
         self.assertNotIn('rel="next"', newest)
-        self.assertNotIn("← Newer", newest)
 
         oldest = self.read("posts/older/index.html")
         self.assertIn('rel="next"', oldest)
-        self.assertIn("← Newer", oldest)
-        self.assertNotIn("Older →", oldest)
+        self.assertIn("Newer", oldest)
 
         # 两边都有时，新的在左、首页居中、旧的在右。
         middle = self.read("posts/hello-world/index.html")
@@ -454,7 +492,7 @@ class BuildTests(unittest.TestCase):
             with self.subTest(path=relative):
                 self.assertTrue((self.root / "public" / relative).is_file())
 
-        self.assertFalse((self.root / "public/posts/index.html").exists())
+        self.assertTrue((self.root / "public/posts/index.html").is_file())
 
         home = self.read("index.html")
         self.assertIn(
@@ -467,7 +505,7 @@ class BuildTests(unittest.TestCase):
             f"This site is generated by ByggLeaf {VERSION}.", home
         )
         self.assertIn('href="https://example.com/about/"', home)
-        self.assertNotIn(">Posts</a>", home)
+        self.assertIn(">Posts</a>", home)
         self.assertIn(self.example_project_name(), home)
         self.assertIn("Hello, World", home)
         self.assertNotIn("https://example.com/statement/", home)
@@ -516,7 +554,7 @@ class BuildTests(unittest.TestCase):
             "<link>https://example.com/posts/hello-world/</link>", rss
         )
 
-    def test_pagination_uses_configured_page_size(self) -> None:
+    def test_home_shows_the_configured_number_of_posts(self) -> None:
         for title, date in (
             ("April", "2026-04-01"),
             ("March", "2026-03-01"),
@@ -528,57 +566,24 @@ class BuildTests(unittest.TestCase):
         result = self.build()
 
         self.assertEqual(result.posts, 5)
-        self.assertTrue((self.root / "public/page/2/index.html").is_file())
-        self.assertTrue((self.root / "public/page/3/index.html").is_file())
-        self.assertFalse((self.root / "public/posts/index.html").exists())
+        self.assertFalse((self.root / "public/page/2/index.html").exists())
 
-        first = self.read("index.html")
-        second = self.read("page/2/index.html")
-        third = self.read("page/3/index.html")
+        home = self.read("index.html")
+        self.assertIn("April", home)
+        self.assertIn("March", home)
+        self.assertNotIn("February", home)
+        self.assertIn('href="https://example.com/posts/"', home)
 
-        self.assertIn("April", first)
-        self.assertIn("March", first)
-        self.assertNotIn("February", first)
-        self.assertIn('href="https://example.com/page/2/" rel="next"', first)
-        self.assertNotIn('rel="prev"', first)
-
-        self.assertIn("February", second)
-        self.assertIn("January", second)
-        self.assertNotIn("April", second)
-        self.assertIn('href="https://example.com/" rel="prev"', second)
-        self.assertIn('href="https://example.com/page/3/" rel="next"', second)
-        self.assertNotIn(self.example_project_name(), second)
-
-        self.assertIn("Hello, World", third)
-        self.assertIn('href="https://example.com/page/2/" rel="prev"', third)
-        self.assertNotIn('rel="next"', third)
-
-        april = self.read("posts/april/index.html")
-        self.assertIn("Older →</a>", april)
-        self.assertNotIn("post-nav-title", april)
-        self.assertEqual(
-            self.nav_links("april"), {"prev": "https://example.com/posts/march/"}
-        )
-        self.assertEqual(
-            self.nav_links("march"),
-            {
-                "prev": "https://example.com/posts/february/",
-                "next": "https://example.com/posts/april/",
-            },
-        )
-        self.assertEqual(
-            self.nav_links("hello-world"), {"next": "https://example.com/posts/january/"}
-        )
+        # 归档不受首页数量影响：五篇全在，且不足 12 篇时不分成两页。
+        posts_page = self.read("posts/index.html")
+        for title in ("April", "March", "February", "January", "Hello, World"):
+            self.assertIn(title, posts_page)
+        self.assertFalse((self.root / "public/posts/page/2/index.html").exists())
 
         sitemap = self.read("sitemap.xml")
-        self.assertIn(
-            "<loc>https://example.com/page/2/</loc>", sitemap
-        )
-        self.assertIn(
-            "<loc>https://example.com/page/3/</loc>", sitemap
-        )
+        self.assertIn("<loc>https://example.com/posts/</loc>", sitemap)
 
-    def test_post_seo_uses_summary_author_and_tags(self) -> None:
+    def test_post_seo_uses_summary_and_author(self) -> None:
         seo = self.root / "content/posts/seo.md"
         seo.write_text(
             "+++\n"
@@ -586,7 +591,6 @@ class BuildTests(unittest.TestCase):
             "date = 2026-05-01T10:30:00\n"
             "updated = 2026-05-02T11:00:00\n"
             'author = "Ada Lovelace"\n'
-            'tags = ["python", "byggleaf"]\n'
             "+++\n"
             "\n"
             "First paragraph for SEO.\n"
@@ -609,9 +613,6 @@ class BuildTests(unittest.TestCase):
         )
         self.assertIn('<meta name="author" content="Ada Lovelace">', post)
         self.assertIn(
-            '<meta name="keywords" content="python, byggleaf">', post
-        )
-        self.assertIn(
             '<link rel="canonical" href="https://example.com/posts/seo/">', post
         )
         self.assertIn(
@@ -629,16 +630,12 @@ class BuildTests(unittest.TestCase):
         self.assertIn(
             '<meta property="article:author" content="Ada Lovelace">', post
         )
-        self.assertIn('<meta property="article:tag" content="python">', post)
-        self.assertIn('<meta property="article:tag" content="byggleaf">', post)
         self.assertIn('<span class="post-author">Ada Lovelace</span>', post)
         self.assertIn("2026-05-01 10:30", post)
         self.assertIn("2026-05-02 11:00", post)
 
         rss = self.read("rss.xml")
         self.assertIn("<dc:creator>Ada Lovelace</dc:creator>", rss)
-        self.assertIn("<category>python</category>", rss)
-        self.assertIn("<category>byggleaf</category>", rss)
         self.assertIn(
             "<description>First paragraph for SEO.</description>", rss
         )
@@ -652,16 +649,13 @@ class BuildTests(unittest.TestCase):
         self.assertNotIn('class="post-author"', plain)
         self.assertNotIn('class="post-updated"', plain)
 
-    def test_navbar_has_home_and_about_only(self) -> None:
+    def test_navbar_has_home_posts_and_about(self) -> None:
         self.build()
         home = self.read("index.html")
-        nav = re.search(
-            r'<nav class="site-nav".*?</nav>', home, re.DOTALL
-        )
+        nav = re.search(r'<nav class="site-nav".*?</nav>', home, re.DOTALL)
         self.assertIsNotNone(nav)
         labels = re.findall(r">([^<>]+)</a>", nav.group(0))
-        self.assertEqual(labels, ["Home", "About"])
-        self.assertNotIn("Posts", nav.group(0))
+        self.assertEqual(labels, ["Home", "Posts", "About"])
 
     def test_language_localizes_generated_ui(self) -> None:
         self.set_language("zh-CN")
@@ -675,7 +669,7 @@ class BuildTests(unittest.TestCase):
         self.assertIn(">关于</a>", home)
         self.assertIn("跳到正文", home)
         self.assertIn("文章", home)
-        self.assertIn("项目", home)
+        self.assertIn("作品", home)
         self.assertIn(f"由 ByggLeaf {VERSION} 生成", home)
 
         post = self.read("posts/hello-world/index.html")
@@ -948,17 +942,6 @@ class BuildTests(unittest.TestCase):
             self.build()
         self.assertFalse((self.root / "public").exists())
         self.assertEqual(list(self.root.glob(".byggleaf-build-*")), [])
-
-    def test_output_path_conflict_is_rejected_during_preflight(self) -> None:
-        self.write_post("second.md", "Second", "2025-02-01")
-        self.set_posts_per_page(1)
-        page = self.root / "content/page/2/index.md"
-        page.parent.mkdir(parents=True)
-        page.write_text("# Conflict\n\nCustom page.\n", encoding="utf-8")
-
-        with self.assertRaisesRegex(BuildError, "output path conflict"):
-            self.build()
-        self.assertFalse((self.root / "public").exists())
 
     def test_publication_recovery_restores_backup_and_clears_staging(self) -> None:
         self.build()

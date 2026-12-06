@@ -46,6 +46,7 @@ from .markdown import (
 from .seo import SitemapEntry, render_robots, render_rss, render_sitemap
 
 PACKAGE_ASSETS = Path(__file__).resolve().parent.parent / "assets"
+ARCHIVE_POSTS_PER_PAGE = 12
 USER_ASSET_DIRECTORIES = ("img", "video", "audio")
 
 
@@ -90,7 +91,7 @@ class PreparedSite:
 
 @dataclass(frozen=True, slots=True)
 class Pagination:
-    """首页某一页的模板分页状态。"""
+    """归档页的分页状态。"""
 
     posts: tuple[Post, ...]
     current_page: int
@@ -99,14 +100,20 @@ class Pagination:
     @property
     def previous_url(self) -> str | None:
         if self.current_page > 1:
-            return _pagination_url(self.current_page - 1)
+            return _posts_page_url(self.current_page - 1)
         return None
 
     @property
     def next_url(self) -> str | None:
         if self.current_page < self.total_pages:
-            return _pagination_url(self.current_page + 1)
+            return _posts_page_url(self.current_page + 1)
         return None
+
+
+def _posts_page_url(page_number: int) -> str:
+    """文章列表：第 1 页是 /posts/，后续页 /posts/page/n/。"""
+
+    return "/posts/" if page_number == 1 else f"/posts/page/{page_number}/"
 
 
 def _humanize_route(route: str) -> str:
@@ -115,12 +122,6 @@ def _humanize_route(route: str) -> str:
     last = route.rstrip("/").rsplit("/", 1)[-1]
     words = last.replace("_", " ").replace("-", " ").strip()
     return words.title() or "Page"
-
-
-def _pagination_url(page_number: int) -> str:
-    """第 1 页是首页；后续页使用干净的 /page/n/ URL。"""
-
-    return "/" if page_number == 1 else f"/page/{page_number}/"
 
 
 class Builder:
@@ -157,13 +158,18 @@ class Builder:
         return locale
 
     def _nav(self, active: str | None) -> list[dict[str, object]]:
-        """恰好两个链接，按配置语言本地化。"""
+        """首页、归档、关于，按配置语言本地化。"""
 
         return [
             {
                 "label": self.locale.text("home"),
                 "url": "/",
                 "active": active == "home",
+            },
+            {
+                "label": self.locale.text("writing"),
+                "url": "/posts/",
+                "active": active == "posts",
             },
             {
                 "label": self.locale.text("about"),
@@ -452,41 +458,55 @@ class Builder:
         files: list[OutputFile] = []
         site = self.config.site
         fallback_description = site.hero_subtitle or site.title
-        pagination_pages = self._paginate(posts)
+        home_posts = posts[: site.posts_per_page]
         sitemap_entries: list[SitemapEntry] = [
-            SitemapEntry(path=_pagination_url(pagination.current_page))
-            for pagination in pagination_pages
+            SitemapEntry(path="/"),
+            SitemapEntry(path="/posts/"),
         ]
 
-        for pagination in pagination_pages:
+        files.append(
+            OutputFile(
+                relative_path=Path("index.html"),
+                content=self.templates.render(
+                    "home.html",
+                    posts=home_posts,
+                    nav=self._nav("home"),
+                    favicon=favicon,
+                    meta_title=site.title,
+                    meta_description=fallback_description,
+                    canonical_path="/",
+                    og_type="website",
+                    hero_image_url=self._media_url(site.hero_image),
+                ),
+            )
+        )
+        posts_label = self.locale.text("writing")
+        for pagination in self._paginate(posts):
             page_number = pagination.current_page
             relative_path = (
-                Path("index.html")
+                Path("posts", "index.html")
                 if page_number == 1
-                else Path("page", str(page_number), "index.html")
+                else Path("posts", "page", str(page_number), "index.html")
             )
+            sitemap_entries.append(SitemapEntry(path=_posts_page_url(page_number)))
             files.append(
                 OutputFile(
                     relative_path=relative_path,
                     content=self.templates.render(
-                        "home.html",
-                        posts=pagination.posts,
+                        "posts.html",
+                        years=self._group_by_year(list(pagination.posts)),
                         pagination=pagination,
                         post_count=len(posts),
-                        nav=self._nav("home"),
+                        nav=self._nav("posts"),
                         favicon=favicon,
                         meta_title=(
-                            site.title
+                            f"{posts_label} · {site.title}"
                             if page_number == 1
-                            else (
-                                f"{self.locale.text('page_title', page=page_number)}"
-                                f" · {site.title}"
-                            )
+                            else f"{posts_label} {page_number} · {site.title}"
                         ),
                         meta_description=fallback_description,
-                        canonical_path=_pagination_url(page_number),
+                        canonical_path=_posts_page_url(page_number),
                         og_type="website",
-                        hero_image_url=self._media_url(site.hero_image),
                     ),
                 )
             )
@@ -506,7 +526,7 @@ class Builder:
                         older_post=older_post,
                         license_text=license_text,
                         license_url=license_url,
-                        nav=self._nav("home"),
+                        nav=self._nav("posts"),
                         favicon=favicon,
                         meta_title=f"{post.title} · {site.title}",
                         meta_description=post.summary or post.title,
@@ -581,12 +601,11 @@ class Builder:
             seen.add(key)
 
     def _paginate(self, posts: list[Post]) -> list[Pagination]:
-        """按配置的每页数量，把文章切成首页分页。"""
+        """按配置的每页数量切分归档页。"""
 
-        per_page = self.config.site.posts_per_page
+        per_page = ARCHIVE_POSTS_PER_PAGE
         total_pages = max(1, (len(posts) + per_page - 1) // per_page)
         pages: list[Pagination] = []
-
         for page_number in range(1, total_pages + 1):
             start = (page_number - 1) * per_page
             pages.append(
@@ -596,8 +615,18 @@ class Builder:
                     total_pages=total_pages,
                 )
             )
-
         return pages
+
+    def _group_by_year(self, posts: list[Post]) -> list[tuple[int, list[Post]]]:
+        """按年份切分归档；posts 已是倒序，连续同年归组即可。"""
+
+        years: list[tuple[int, list[Post]]] = []
+        for post in posts:
+            year = post.date.year
+            if not years or years[-1][0] != year:
+                years.append((year, []))
+            years[-1][1].append(post)
+        return years
 
     def _write_output(
         self,

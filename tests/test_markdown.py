@@ -79,7 +79,6 @@ class MarkdownTests(unittest.TestCase):
             "date = 2026-10-18T14:30:45\n"
             "updated = 2026-10-19T09:15:00\n"
             'author = "Ada Lovelace"\n'
-            'tags = ["python", "notes"]\n'
             "+++\n"
             "\n"
             "First paragraph.\n"
@@ -88,21 +87,7 @@ class MarkdownTests(unittest.TestCase):
         self.assertEqual(post.date, dt.datetime(2026, 10, 18, 14, 30, 45))
         self.assertEqual(post.updated, dt.datetime(2026, 10, 19, 9, 15))
         self.assertEqual(post.author, "Ada Lovelace")
-        self.assertEqual(post.tags, ("python", "notes"))
         self.assertEqual(post.summary, "First paragraph.")
-
-    def test_single_tag_string_is_supported(self) -> None:
-        path = self.write(
-            "+++\n"
-            'title = "Tagged"\n'
-            "date = 2026-01-01\n"
-            'tag = "one, two"\n'
-            "+++\n"
-            "\n"
-            "Body.\n"
-        )
-        post = parse_post(path)
-        self.assertEqual(post.tags, ("one", "two"))
 
     def test_mixed_date_and_datetime_are_sortable(self) -> None:
         day = parse_post(
@@ -333,20 +318,6 @@ class FrontMatterErrorTests(unittest.TestCase):
             self.write('+++\ntitle = "X"\ndate = 2024-01-01\nauthor = 5\n+++\n\nBody.\n')
         )
         self.assertEqual(post.author, "")
-
-    def test_non_string_tags_entries_are_dropped(self) -> None:
-        post = parse_post(
-            self.write(
-                '+++\ntitle = "X"\ndate = 2024-01-01\ntags = ["a", 1, "b"]\n+++\n\nBody.\n'
-            )
-        )
-        self.assertEqual(post.tags, ("a", "b"))
-
-    def test_non_list_tags_become_empty(self) -> None:
-        post = parse_post(
-            self.write('+++\ntitle = "X"\ndate = 2024-01-01\ntags = 5\n+++\n\nBody.\n')
-        )
-        self.assertEqual(post.tags, ())
 
     def test_unparseable_updated_is_ignored(self) -> None:
         post = parse_post(

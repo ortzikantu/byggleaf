@@ -320,16 +320,6 @@ a:hover {
   line-height: 1.3;
 }
 
-/* 分页页不画短杠、不放计数，靠留白撑版面。 */
-.section-heading--page h1::before {
-  content: none;
-}
-
-.section-heading--page {
-  margin-bottom: 1.1rem;
-  padding-bottom: 1.2rem;
-}
-
 /* --------------------------------------------------------------------------
    文章流
    -------------------------------------------------------------------------- */
@@ -341,12 +331,7 @@ a:hover {
 }
 
 .post-list-item {
-  padding-block: 1.75rem;
-  border-bottom: 1px solid var(--rule);
-}
-
-.post-list-item:last-child {
-  border-bottom: 0;
+  padding-block: 1.25rem;
 }
 
 .post-meta {
@@ -387,6 +372,7 @@ a:hover {
   font-weight: 400;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.06em;
+  padding: 0 .6rem;
 }
 
 .post-list-title {
@@ -418,14 +404,30 @@ a:hover {
   font-style: italic;
 }
 
+.posts-link {
+  margin-block-start: 2rem;
+}
+
+.posts-link a {
+  color: var(--color-forest-ink);
+  font-size: 0.82rem;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  border-bottom: 1px solid var(--rule);
+}
+
+.posts-link a:hover,
+.posts-link a:focus-visible {
+  color: var(--color-terracotta-ink);
+  border-color: currentColor;
+}
+
 .pagination {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   gap: 1rem;
   align-items: baseline;
   margin-block-start: 2.25rem;
-  padding-block-start: 1.25rem;
-  border-top: 1px solid var(--rule);
   font-size: 0.82rem;
   line-height: 1.5;
 }
@@ -437,6 +439,23 @@ a:hover {
 
 .pagination a:hover {
   color: var(--color-terracotta-ink);
+}
+
+/* 分页符号：陶土短横，和列表符号同一套语言。 */
+.post-nav-slot-newer a::before,
+.pagination-prev::before {
+  content: "–";
+  margin-inline-end: 0.35em;
+  color: var(--color-terracotta-ink);
+  font-weight: 700;
+}
+
+.post-nav-slot-older a::after,
+.pagination-next::after {
+  content: "–";
+  margin-inline-start: 0.35em;
+  color: var(--color-terracotta-ink);
+  font-weight: 700;
 }
 
 .pagination-prev {
@@ -461,6 +480,31 @@ a:hover {
 }
 
 /* --------------------------------------------------------------------------
+   归档
+   -------------------------------------------------------------------------- */
+
+/* 年份直接复用分区标题的外观，只把上下间距收紧。 */
+.section-heading--year {
+  margin-block: 2rem 0.5rem;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.posts-year:first-of-type .section-heading--year {
+  margin-block-start: 1.5rem;
+}
+
+/* 文章列表只列标题与日期，条目收紧。 */
+.posts-index .post-list-item {
+  padding-block: 0.7rem;
+}
+
+.posts-index .post-list-title {
+  font-size: 1rem;
+  letter-spacing: -0.008em;
+}
+
+/* --------------------------------------------------------------------------
    项目
    -------------------------------------------------------------------------- */
 
@@ -471,12 +515,7 @@ a:hover {
 }
 
 .project {
-  padding-block: 1.5rem;
-  border-bottom: 1px solid var(--rule);
-}
-
-.project:last-child {
-  border-bottom: 0;
+  padding-block: 1rem;
 }
 
 .project-name {
@@ -506,9 +545,7 @@ a:hover {
    -------------------------------------------------------------------------- */
 
 .page-header {
-  margin-bottom: clamp(2rem, 4vw, 3rem);
-  padding-bottom: 1.35rem;
-  border-bottom: 1px solid var(--rule);
+  margin-bottom: clamp(1.75rem, 3.5vw, 2.5rem);
 }
 
 .page-title {
@@ -530,9 +567,7 @@ a:hover {
    -------------------------------------------------------------------------- */
 
 .post-header {
-  margin-bottom: clamp(2.1rem, 4vw, 3.25rem);
-  padding-bottom: 1.35rem;
-  border-bottom: 1px solid var(--rule);
+  margin-bottom: clamp(1.75rem, 3.5vw, 2.5rem);
 }
 
 .post-title {
@@ -748,7 +783,7 @@ a:hover {
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 1rem;
-  margin-block-start: 3rem;
+  margin-block-start: 1.5rem;
   padding-block-start: 1.25rem;
   border-top: 1px solid var(--rule);
   font-size: 0.82rem;
@@ -778,9 +813,7 @@ a:hover {
 }
 
 .post-license {
-  margin: 1.5rem 0 0;
-  padding-block-start: 1rem;
-  border-top: 1px solid var(--rule);
+  margin: 2rem 0 0;
   color: var(--muted-ink);
   font-size: 0.78rem;
   letter-spacing: 0.06em;

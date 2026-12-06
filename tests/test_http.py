@@ -11,7 +11,6 @@ import unittest
 import urllib.request
 from pathlib import Path
 from unittest import mock
-from urllib.parse import urlparse
 
 from byggleaf.core import scaffold
 from byggleaf.core.builder import Builder
@@ -28,7 +27,7 @@ class HttpSmokeTests(unittest.TestCase):
             with self.assertRaises(ServerError):
                 serve(missing)
 
-    def test_preview_server_follows_pagination_and_serves_feeds(self) -> None:
+    def test_preview_server_serves_posts_page_and_feeds(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             scaffold.init_site(root)
@@ -58,21 +57,19 @@ class HttpSmokeTests(unittest.TestCase):
                 finally:
                     first.close()
 
-                next_match = re.search(
-                    r'<a class="pagination-next" href="([^"]+)"', html
+                link = re.search(
+                    r'<a href="[^"]*/posts/">', html
                 )
-                self.assertIsNotNone(next_match)
-                next_path = urlparse(next_match.group(1)).path or "/"
-                second = urllib.request.urlopen(
-                    f"{base}{next_path}", timeout=5
-                )
+                self.assertIsNotNone(link)
+
+                posts_page = urllib.request.urlopen(f"{base}/posts/", timeout=5)
                 try:
-                    self.assertEqual(second.status, 200)
-                    self.assertIn(
-                        "Hello, World", second.read().decode("utf-8")
-                    )
+                    self.assertEqual(posts_page.status, 200)
+                    body = posts_page.read().decode("utf-8")
+                    self.assertIn("Second", body)
+                    self.assertIn("Hello, World", body)
                 finally:
-                    second.close()
+                    posts_page.close()
 
                 for path in ("/rss.xml", "/sitemap.xml"):
                     response = urllib.request.urlopen(f"{base}{path}", timeout=5)

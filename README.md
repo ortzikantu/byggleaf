@@ -74,7 +74,7 @@ byggleaf serve --bind 0.0.0.0
 
 `byggleaf init` 自带一篇示例文章（`content/posts/hello-world.md`）和
 `about`、`statement` 两个独立页面。用 `byggleaf new content` 再补几篇
-即可体验分页：`posts_per_page = 5`（默认）时，11 篇文章会生成 3 页。
+即可体验文章列表：在 `/posts/` 按年份分组，每页 12 篇。
 
 ```bash
 byggleaf init
@@ -127,7 +127,6 @@ title = "New Article"
 date = 2026-10-18T14:30:00
 updated = ""
 author = ""
-tags = []
 +++
 
 正文从这里开始。
@@ -138,14 +137,11 @@ tags = []
 - `date`：发布日期，也参与倒序排序；支持日期或日期时间。
 - `updated`：编辑日期，可留空；只在文章页显示，不参与排序。
 - `author`：作者名，留空则不显示；填写后显示在文章头部和 SEO meta 中。
-- `tags`：仅用于 SEO，不生成标签页或标签链接；可写 `["a", "b"]`，
-  也兼容 `tag = "a, b"` 字符串。
 - `draft`：设为 `true` 时默认不构建；`byggleaf build --drafts` 才输出。默认构建
   完全跳过草稿，所以它可以是半成品；用 `--drafts` 预览时它必须是完整文章。
 - `license` / `license_url`：覆盖站点默认许可，只影响本篇文章底部那一行。
 
-front matter 里写错类型不会中断构建：`author` 不是字符串就当没写，`tags` 里非字符串
-的条目被丢弃，`updated` 写不出合法日期就当没写。除上述字段外，任何自定义键都会
+front matter 里写错类型不会中断构建：`author` 不是字符串就当没写，`updated` 写不出合法日期就当没写。除上述字段外，任何自定义键都会
 原样留在模板的 `post.meta` 里，用不用由模板和作者决定。
 
 新建文章：
@@ -155,22 +151,25 @@ byggleaf new content
 ```
 
 会从包内 `resources/article.example.md` 创建 `content/posts/new-article.md`，自动写入当前
-日期时间、标题 `New Article`，并预置 `updated`、`author`、`tags`、`draft`、
+日期时间、标题 `New Article`，并预置 `updated`、`author`、`draft`、
 `license`、`license_url` 全部受支持的字段（值留空，填了就生效）。
 如果文件已存在，会继续创建 `new-article-2.md`，不会覆盖已有文章。
 
 按 `date` 倒序生成：
 
-- `/` 首页文章流，第 1 页
-- `/page/2/`、`/page/3/`……后续分页
+- `/` 首页：最近 `posts_per_page` 篇文章，不分页
+- `/posts/`、`/posts/page/2/`……文章列表：全部文章按年份分组，每页固定 12 篇
 - `/posts/<文件名>/` 文章详情
 
-不生成 `/posts/` 归档页。首页的文章流就是完整归档，通过分页浏览后续文章。
-每页文章数由 `[site].posts_per_page` 控制。文章详情页的 `← All posts` 会回到
-该文章所属的分页：第 1 页返回 `/`，第 2 页返回 `/page/2/`，依此类推。
+导航是「首页 / 文章 / 关于」三个入口；页脚也会重复这三个链接，`[[customurl]]`
+的自定义链接插在「文章」与「关于」之间。首页底部有「全部文章 →」指向文章列表。
 
-首页「文章」标题后面会跟一个括号里的文章总数 `(12)`，字号与标题一致；分页后的页面
-只留一个放大的标题（`h1`），不画短杠、不重复计数，靠留白撑住没有首屏图的版面。
+文章列表页 `/posts/` 的标题带文章总数（例如「文章 (12)」），标题用与独立页面相同的
+`page-header` 结构，切换时不跳动；年份复用分区标题的外观（陶土短杠 + 小标题），
+列表只显示标题与日期，不显示摘要。它有自己的分页器：第 1 页是 `/posts/`，后续是
+`/posts/page/n/`，固定每页 12 篇；跨页的年份会在下一页开头重新标注。
+
+文章详情仍是 `/posts/<文件名>/`，与列表页共用 `/posts/` 前缀，互不冲突。
 
 正文开头如果有一个与 `title` 完全相同的 H1，会被自动移除，避免标题重复。
 `---` 分隔的简单 YAML front matter 也可识别，但只解析扁平的 `key: value`，
@@ -190,11 +189,10 @@ TOML 是推荐格式。
 文章页还会额外输出：
 
 - `author`：仅在填写 `author` 时输出。
-- `keywords`：由 `tags` 拼接。
 - `article:published_time`、`article:modified_time`（有 `updated` 时）。
-- `article:author` 与逐条 `article:tag`。
+- `article:author`。
 
-分页页面的 canonical 是自身，例如 `/page/2/`，不会把第 2 页 canonical 到首页。
+文章列表的分页 canonical 是自身，例如 `/posts/page/2/`，不会把第 2 页 canonical 到首页。
 这些都是纯 HTML meta，不引入 JSON-LD 或脚本。
 
 ### 站点地图与 RSS
@@ -206,10 +204,10 @@ public/sitemap.xml
 public/rss.xml
 ```
 
-- `sitemap.xml` 包含首页、所有分页页、全部文章和全部独立页面；
+- `sitemap.xml` 包含首页、所有文章列表页、全部文章和全部独立页面；
   文章带 `lastmod`（优先 `updated`）。
 - `rss.xml` 包含全部文章，输出标题、绝对链接、guid、发布日期、摘要、
-  作者和 tags。
+  作者。
 - 所有页面 `<head>` 都会声明 RSS 与 sitemap：
 
 ```html
@@ -249,16 +247,16 @@ public/404.html
 
 ### 文章底部
 
-每篇文章正文结束之后，自上而下两段，各用一条 1px 细线分隔，没有卡片、
+每篇文章正文结束之后，自上而下两段，各用一条 1px 细线与正文隔开，没有卡片、
 没有背景色：
 
-1. **新叶 / 旧叶**：只有标签和箭头，不带文章标题。**左边通往更新的文章，
-   右边通往更旧的文章**，正中间是回首页的链接；只有一侧时首页仍居中。
-   全站按 `date` 倒序串联，跨分页也连续；没有相邻文章就不渲染这一行。
-2. **许可**：整句形如「✦ 本文以 CC BY-NC-SA 4.0 许可协议授权使用。」，
+1. **许可**：整句形如「✦ 本文以 CC BY-NC-SA 4.0 许可协议授权使用。」，
    文字来自文章 front matter，句式与句首符号来自界面语言；有 `license_url`
    时套成链接，并在 `<head>` 同时输出 `<link rel="license">`。
    `license = "CC0 1.0"` 也可以不带链接。
+2. **新叶 / 旧叶**：只有文字和陶土短横，不带文章标题。**左边通往更新的文章，
+   右边通往更旧的文章**，正中间是回首页的链接；只有一侧时首页仍居中。
+   全站按 `date` 倒序串联，跨列表页也连续；没有相邻文章就不渲染这一行。
 
 两段都只在有内容时出现：没有相邻文章就没有导航，没有许可就不显示许可。
 打印时导航会被隐藏。
@@ -323,6 +321,7 @@ hero_subtitle = "用代码和文字记录生活。"
 hero_image = "assets/img/hero.jpg"
 baseurl = "https://example.com"
 copyright = "Your Name"
+keywords = "digital garden, notes"  # 全站 <meta name="keywords">
 language = "zh-CN"
 posts_per_page = 5
 
@@ -344,10 +343,14 @@ url = "/about/"
 图片的 `alt` 直接取 `hero_title`，不需要另写描述。`title` 和 `baseurl` 必填（`baseurl` 可以是空字符串）。`title` 只作用于文档头部：
 `<title>`、`og:site_name`、`og:title` 后缀与 RSS 频道名；页面上可见的首页大标题是
 `hero_title`，不写就沿用 `title`，所以老配置不用改。`projects` 会渲染在首页
-项目列表，`url` 可留空。`posts_per_page` 是正整数，默认 `5`，决定首页每页显示
+作品列表，`url` 可留空。`posts_per_page` 是正整数，默认 `5`，决定首页显示（文章列表固定每页 12 篇，不受它影响）
 多少篇文章。`baseurl` 与 `url` 按原样采用，值本身由作者负责。
+`keywords` 留空则不输出；填了就在每个页面的 `<head>` 里生成一条
+`<meta name="keywords">`。文章不再有 `tags` 字段，关键词统一在这里配置一次。
+
 `[[customurl]]` 是页脚的自定义链接，竖排显示，写几条列几条：`https://` 开头的
-站外地址照原样，以 `/` 开头的站内路径会拼上 `baseurl`。没有配置就没有这一块。
+站外地址照原样，以 `/` 开头的站内路径会拼上 `baseurl`。它们会插在页脚导航的
+「文章」与「关于」之间；不配置时页脚只有首页 / 文章 / 关于三个链接。
 许可不在站点配置里设置，只写在文章 front matter 的 `license` / `license_url`。
 `language` 必须是规范的 BCP 47 语言标签；当前内置 `en`、`ja`、`ko`、`yue`、`zh`、
 `zh-CN`、`zh-HK`。没有对应翻译文件时回退英语，并在构建摘要里给一行说明，不中断
@@ -410,7 +413,8 @@ app.py  ──>  cli.py
 templates/
 ├── base.html      # 页面骨架 + head + 导航 + footer
 ├── 404.html       # 本地化「页面未找到」
-├── home.html      # 首页（文章流 + 分页）
+├── home.html      # 首页（最近文章 + 文章列表入口）
+├── posts.html     # 文章列表（按年份分组 + 分页）
 ├── post.html      # 文章详情 + 上下篇 / 许可
 ├── page.html      # about/statement 等独立页面
 └── postlist.html  # 首页的文章流
@@ -481,7 +485,7 @@ Add locales/zh-SG.toml or contribute a translation. Falling back to 'en'.
 补齐全部 `[ui]` key，再更新本表和测试即可。详见
 [CONTRIBUTING.md](CONTRIBUTING.md#localization)。
 
-翻译覆盖导航、跳到正文链接、段落标题、分页按钮、更新时间、页脚、404 文案、ARIA 标签等
+翻译覆盖导航、跳到正文链接、段落标题、列表分页、更新时间、页脚、404 文案、ARIA 标签等
 页面 UI，不翻译文章正文和站点配置。
 
 生成页面会包含：
@@ -508,7 +512,7 @@ Markdown 的原始 HTML：`<script>`、事件处理器和 `javascript:` 链接�
 
 - **D. 预检**：先校验项目，解析全部文章/页面，并在内存中渲染全部 HTML、
   sitemap 和 RSS；这一步失败时连 staging 目录都不会创建，`public/` 完全不被触碰。
-- **输出路径冲突检测**：预检阶段检查所有生成路径。分页页与自定义页面
+- **输出路径冲突检测**：预检阶段检查所有生成路径。文章列表与自定义页面
   争用同一个 `/page/N/` 时直接报错，不会写出其中一个覆盖另一个。
 - **A. 原子发布**：预检通过后才写入项目根目录下的 `.byggleaf-build-*` 临时目录。
   全部写入成功后，旧 `public/` 被移到 `.byggleaf-public-*`，新目录再切换为 `public/`。
@@ -556,7 +560,7 @@ CI 在 Python 3.11 与 3.13 上运行同一套门禁，见
 - **HTML/无障碍结构检查**：`lang`、title、唯一 H1、`main#main`、唯一 id、
   meta/canonical/OG、RSS/sitemap 发现链接、图片 alt；内置模板生成的页面不含
   `<script>`。
-- **HTTP 冒烟**：启动真实预览服务器，抓取首页、跟随分页链接到 `/page/2/`，
+- **HTTP 冒烟**：启动真实预览服务器，抓取首页、跟随列表分页到 `/posts/page/2/`，
   并请求 `rss.xml` 与 `sitemap.xml`。
 - **本地化数据驱动测试**：扫描 `locales/*.toml`，不维护硬编码语言列表；
   每个文件都必须能加载；缺失或空的 key 会回退显示 key 名。
@@ -574,10 +578,10 @@ CI 在 Python 3.11 与 3.13 上运行同一套门禁，见
 - 模板保持扁平，文件名短而直接；多词命名使用下划线
 - 语言文件名本身必须是规范化 BCP 47 标签
 - 语言文件按规范化标签精确匹配；缺失时构建回退 `en` 并在摘要里记录一行 note
-- 首页分页由 `[site].posts_per_page` 控制，不再生成 `/posts/` 归档页
-- 详情页 `All posts` 返回文章所属分页
+- 首页显示 `[site].posts_per_page` 篇最近文章；文章列表固定每页 12 篇
+- 文章列表按年份分组，年份复用分区标题样式，跨页时在下一页重复
 - `new content` 从包内模板生成文章并自动写入日期时间
-- 文章 SEO 使用首页同款摘要、可选作者和 tags
+- 文章 SEO 使用首页同款摘要和可选作者；全站关键词来自 `[site].keywords`
 - 所有页面都有 canonical、OG、description 和 feed 发现链接
 - 构建生成 sitemap.xml、rss.xml、robots.txt 与本地化 404 页面
 - 构建先预检全部内容和模板，再进入 staging；失败时旧 `public/` 保留

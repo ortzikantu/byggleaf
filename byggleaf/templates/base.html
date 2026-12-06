@@ -15,6 +15,9 @@
   <meta property="og:description" content="{{ meta_description }}">
   <meta property="og:url" content="{{ url(canonical_path) }}">
   {% endblock %}
+  {% if site.keywords %}
+  <meta name="keywords" content="{{ site.keywords }}">
+  {% endif %}
   <title>{{ meta_title }}</title>
   <link rel="alternate" type="application/rss+xml" title="{{ site.title }} RSS" href="{{ url('/rss.xml') }}">
   <link rel="sitemap" type="application/xml" href="{{ url('/sitemap.xml') }}">
@@ -45,15 +48,18 @@
     </main>
 
     <footer class="site-footer">
-      {% if customurl %}
       <nav class="footer-links" aria-label="{{ ui('footer_links') }}">
         <ul>
-          {% for item in customurl %}
-          <li><a href="{{ item.url if item.is_external else url(item.url) }}">{{ item.name }}</a></li>
+          {% for item in nav %}
+          {% if loop.last %}
+          {% for link in customurl %}
+          <li><a href="{{ link.url if link.is_external else url(link.url) }}">{{ link.name }}</a></li>
+          {% endfor %}
+          {% endif %}
+          <li><a href="{{ url(item.url) }}">{{ item.label }}</a></li>
           {% endfor %}
         </ul>
       </nav>
-      {% endif %}
       {% if site.copyright %}
       <p class="copyright">&copy; {{ site.copyright }}</p>
       {% endif %}

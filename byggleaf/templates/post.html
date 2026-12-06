@@ -6,9 +6,6 @@
 {% if post.author %}
 <meta name="author" content="{{ post.author }}">
 {% endif %}
-{% if post.tags %}
-<meta name="keywords" content="{{ post.tags|join(', ') }}">
-{% endif %}
 <meta property="article:published_time" content="{{ post.date.isoformat() }}">
 {% if post.updated %}
 <meta property="article:modified_time" content="{{ post.updated.isoformat() }}">
@@ -16,9 +13,6 @@
 {% if post.author %}
 <meta property="article:author" content="{{ post.author }}">
 {% endif %}
-{% for tag in post.tags %}
-<meta property="article:tag" content="{{ tag }}">
-{% endfor %}
 {% if license_url %}
 <link rel="license" href="{{ license_url }}">
 {% endif %}
@@ -45,20 +39,20 @@
   </div>
 </article>
 
-{% if newer_post or older_post %}
-<nav class="post-footer-nav" aria-label="{{ ui('post_navigation') }}">
-  <span class="post-nav-slot post-nav-slot-newer">
-    {%- if newer_post %}<a href="{{ url(newer_post.url) }}" rel="next">← {{ ui('newer') }}</a>{% endif -%}
-  </span>
-  <a class="post-nav-home" href="{{ url('/') }}">{{ ui('home') }}</a>
-  <span class="post-nav-slot post-nav-slot-older">
-    {%- if older_post %}<a href="{{ url(older_post.url) }}" rel="prev">{{ ui('older') }} →</a>{% endif -%}
-  </span>
-</nav>
-{% endif %}
-
 {# 许可：作者写什么就显示什么，句式与符号来自界面语言。 #}
 {% if license_text %}
 <p class="post-license"><span class="post-license-mark" aria-hidden="true">{{ ui('license_mark') }}</span>{{ ui('license_prefix') }} {% if license_url %}<a href="{{ license_url }}" rel="license">{{ license_text }}</a>{% else %}{{ license_text }}{% endif %}{{ ui('license_suffix') }}</p>
+{% endif %}
+
+{% if newer_post or older_post %}
+<nav class="post-footer-nav" aria-label="{{ ui('post_navigation') }}">
+  <span class="post-nav-slot post-nav-slot-newer">
+    {%- if newer_post %}<a href="{{ url(newer_post.url) }}" rel="next">{{ ui('newer') }}</a>{% endif -%}
+  </span>
+  <a class="post-nav-home" href="{{ url('/') }}">{{ ui('home') }}</a>
+  <span class="post-nav-slot post-nav-slot-older">
+    {%- if older_post %}<a href="{{ url(older_post.url) }}" rel="prev">{{ ui('older') }}</a>{% endif -%}
+  </span>
+</nav>
 {% endif %}
 {% endblock %}

@@ -242,6 +242,7 @@ class StaticAssetTests(unittest.TestCase):
             "base.html",
             "404.html",
             "home.html",
+            "posts.html",
             "page.html",
             "post.html",
             "postlist.html",

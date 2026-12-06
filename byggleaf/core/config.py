@@ -80,6 +80,7 @@ class Site:
     hero_subtitle: str = ""
     hero_image: str = ""
     copyright: str = ""
+    keywords: str = ""
     language: str = DEFAULT_LANGUAGE
     posts_per_page: int = DEFAULT_POSTS_PER_PAGE
 
@@ -165,6 +166,7 @@ def load_config(path: Path) -> Config:
     # 首屏照片：给了就换成报头式头图，没给就保持纯文字首屏。
     hero_image = _string(site_table, "hero_image", where="[site]")
     copyright_text = _string(site_table, "copyright", where="[site]")
+    keywords = _string(site_table, "keywords", where="[site]")
     raw_language = _string(site_table, "language", where="[site]") or DEFAULT_LANGUAGE
     try:
         language = canonicalize_language(raw_language)
@@ -217,6 +219,7 @@ def load_config(path: Path) -> Config:
         hero_subtitle=hero_subtitle,
         hero_image=hero_image,
         copyright=copyright_text,
+        keywords=keywords,
         language=language,
         posts_per_page=posts_per_page,
     )

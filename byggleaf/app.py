@@ -100,7 +100,7 @@ def _cmd_new(options: cli.NewOptions) -> int:
     console.item("date", result.published.isoformat(sep=" ", timespec="minutes"))
     console.success("Created a new article.")
     console.muted(
-        "Edit the title, author, tags, and body; set updated when you revise it."
+        "Edit the title, author, and body; set updated when you revise it."
     )
     return 0
 

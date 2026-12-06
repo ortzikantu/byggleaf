@@ -71,7 +71,7 @@ def render_rss(
     *,
     build_time: dt.datetime | None = None,
 ) -> str:
-    """生成 RSS 2.0 feed，包含摘要与文章 tags。"""
+    """生成 RSS 2.0 feed，包含摘要与作者。"""
 
     site = config.site
     channel_link = site.url("/")
@@ -111,8 +111,6 @@ def render_rss(
         )
         if post.author:
             lines.append(f"      <dc:creator>{_xml_escape(post.author)}</dc:creator>")
-        for tag in post.tags:
-            lines.append(f"      <category>{_xml_escape(tag)}</category>")
         lines.append("    </item>")
 
     lines.extend(["  </channel>", "</rss>"])

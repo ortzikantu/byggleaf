@@ -270,18 +270,6 @@ def is_draft(metadata: dict[str, object]) -> bool:
     return _truthy(metadata.get("draft"))
 
 
-def _tag_values(value: object) -> tuple[str, ...]:
-    """tags 允许字符串或列表；其他类型安静地当作没有标签。"""
-
-    if isinstance(value, str):
-        items = value.split(",")
-    elif isinstance(value, (list, tuple)):
-        items = [item for item in value if isinstance(item, str)]
-    else:
-        return ()
-    return tuple(item.strip() for item in items if item.strip())
-
-
 def read_front_matter(path: Path) -> dict[str, object]:
     """只读元数据、不渲染正文，让构建器提前跳过草稿。"""
 
@@ -360,7 +348,6 @@ class Post:
     source: Path
     updated: DateValue | None = None
     author: str = ""
-    tags: tuple[str, ...] = ()
     draft: bool = False
     meta: dict[str, object] = field(default_factory=dict)
 
@@ -405,7 +392,6 @@ def parse_post(path: Path, *, baseurl: str = "") -> Post:
     date = _parse_date(metadata["date"], source=path, key="date")
     updated = _lenient_date(metadata.get("updated"), source=path, key="updated")
     author = _text_value(metadata.get("author"))
-    tags = _tag_values(metadata.get("tags", metadata.get("tag")))
 
     # 正文开头常会重复一遍标题作为 H1；模板已负责可见标题，
     # 因此只删除与 title 完全相同的重复项，故意不同的 H1 保持原样。
@@ -423,7 +409,6 @@ def parse_post(path: Path, *, baseurl: str = "") -> Post:
         source=path,
         updated=updated,
         author=author,
-        tags=tags,
         draft=is_draft(metadata),
         meta=metadata,
     )

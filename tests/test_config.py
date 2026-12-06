@@ -207,6 +207,21 @@ class ConfigTests(unittest.TestCase):
                 self.write('customurl = [1]\n[site]\ntitle = "Garden"\nbaseurl = ""\n')
             )
 
+    def test_keywords_are_optional_and_site_wide(self) -> None:
+        config = load_config(
+            self.write(
+                CONFIG.replace(
+                    "posts_per_page = 3",
+                    'posts_per_page = 3\nkeywords = "garden, notes"',
+                )
+            )
+        )
+        self.assertEqual(config.site.keywords, "garden, notes")
+
+    def test_keywords_default_to_empty(self) -> None:
+        config = load_config(self.write(CONFIG))
+        self.assertEqual(config.site.keywords, "")
+
     def test_customurl_requires_name_and_url(self) -> None:
         with self.assertRaisesRegex(ConfigError, "customurl\\[1\\].name is required"):
             load_config(self.write(CONFIG + '\n[[customurl]]\nurl = "/x/"\n'))

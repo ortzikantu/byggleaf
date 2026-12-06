@@ -38,7 +38,6 @@ class NewArticleTests(unittest.TestCase):
         self.assertIn("date = 2026-10-18T14:30:45", text)
         self.assertIn('updated = ""', text)
         self.assertIn('author = ""', text)
-        self.assertIn("tags = []", text)
         self.assertIn("draft = false", text)
         self.assertIn('license = ""', text)
         self.assertIn('license_url = ""', text)
@@ -48,7 +47,6 @@ class NewArticleTests(unittest.TestCase):
         self.assertEqual(post.date, published)
         self.assertIsNone(post.updated)
         self.assertEqual(post.author, "")
-        self.assertEqual(post.tags, ())
 
     def test_repeated_calls_do_not_overwrite(self) -> None:
         first = create_article(self.root)

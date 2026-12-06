@@ -1,8 +1,7 @@
-{# 首页（/）：文章流在这里分页，不生成归档页。 #}
+{# 首页（/）：最近文章；完整时间线在 /posts/。 #}
 {% extends "base.html" %}
 
 {% block content %}
-{% if pagination.current_page == 1 %}
 <section class="hero{% if hero_image_url %} hero--media{% endif %}" aria-labelledby="hero-title">
   {% if hero_image_url %}
   {# 报头式首屏：只有照片与右下角的小字说明。标题保留给屏幕阅读器。 #}
@@ -20,33 +19,19 @@
   {% endif %}
   {% endif %}
 </section>
-{% endif %}
 
-<section id="writing" class="home-section" aria-labelledby="writing-title">
-  <div class="section-heading{% if pagination.current_page > 1 %} section-heading--page{% endif %}">
-    {% if pagination.current_page == 1 %}
-    <h2 id="writing-title">{{ ui('writing') }}<span class="section-count">({{ post_count }})</span></h2>
-    {% else %}
-    <h1 id="writing-title">{{ ui('writing') }}</h1>
-    {% endif %}
+<section id="posts" class="home-section" aria-labelledby="posts-title">
+  <div class="section-heading">
+    <h2 id="posts-title">{{ ui('writing') }}</h2>
   </div>
 
+  {% set title_tag = 'h3' %}
   {% include "postlist.html" %}
 
-  {% if pagination.total_pages > 1 %}
-  <nav class="pagination" aria-label="{{ ui('post_pagination') }}">
-    {% if pagination.previous_url %}
-    <a class="pagination-prev" href="{{ url(pagination.previous_url) }}" rel="prev">← {{ ui('newer') }}</a>
-    {% endif %}
-    <span class="pagination-status" aria-label="{{ ui('page_of', current=pagination.current_page, total=pagination.total_pages) }}">{{ pagination.current_page }} / {{ pagination.total_pages }}</span>
-    {% if pagination.next_url %}
-    <a class="pagination-next" href="{{ url(pagination.next_url) }}" rel="next">{{ ui('older') }} →</a>
-    {% endif %}
-  </nav>
-  {% endif %}
+  <p class="posts-link"><a href="{{ url('/posts/') }}">{{ ui('all_posts') }} →</a></p>
 </section>
 
-{% if projects and pagination.current_page == 1 %}
+{% if projects %}
 <section class="home-section" aria-labelledby="projects-title">
   <div class="section-heading">
     <h2 id="projects-title">{{ ui('projects') }}</h2>
