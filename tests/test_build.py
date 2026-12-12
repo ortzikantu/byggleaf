@@ -6,6 +6,7 @@ import datetime as dt
 import os
 import re
 import shutil
+import subprocess
 import tempfile
 import tomllib
 import unittest
@@ -17,9 +18,11 @@ from byggleaf.core.builder import Builder, BuildError, OutputFile
 from byggleaf.core.config import Config, Site, load_config
 from byggleaf.core.jinja import TemplateError
 from byggleaf.core.locales import LocaleError
+from byggleaf.core.lock import LOCK_FILENAME, build_lock
 from byggleaf.core.scaffold import ScaffoldError
 from byggleaf.core.seo import render_rss
 from byggleaf.core.version import VERSION
+from tests.support import requires_symlinks
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -55,7 +58,13 @@ class ScaffoldTests(unittest.TestCase):
     def test_init_writes_a_gitignore_for_build_artifacts(self) -> None:
         scaffold.init_site(self.root)
         text = (self.root / ".gitignore").read_text(encoding="utf-8")
-        for ignored in ("public/", ".venv/", "build/", "__pycache__/"):
+        for ignored in (
+            "public/",
+            ".venv/",
+            "build/",
+            "__pycache__/",
+            ".byggleaf-build.lock",
+        ):
             self.assertIn(ignored, text)
 
     def test_second_init_refuses_to_clobber_without_force(self) -> None:
@@ -344,6 +353,49 @@ class BuildTests(unittest.TestCase):
         ]
         with self.assertRaisesRegex(BuildError, "output path conflict"):
             builder._assert_unique_outputs(files)
+
+    def test_file_used_as_a_directory_is_rejected_during_preflight(self) -> None:
+        builder = Builder(self.root, load_config(self.root / "byggleaf.toml"))
+        files = [
+            OutputFile(Path("rss.xml"), "feed"),
+            OutputFile(Path("rss.xml", "index.html"), "page"),
+        ]
+        with self.assertRaisesRegex(BuildError, "both a file and a directory"):
+            builder._assert_unique_outputs(files)
+
+    def test_custom_page_cannot_shadow_a_resource_directory(self) -> None:
+        for route in ("static", "assets", "Static", "ASSETS"):
+            with self.subTest(route=route):
+                page = self.root / "content" / route / "index.md"
+                page.parent.mkdir(parents=True, exist_ok=True)
+                page.write_text("# Shadow\n", encoding="utf-8")
+                try:
+                    with self.assertRaisesRegex(BuildError, "reserved"):
+                        self.build()
+                finally:
+                    shutil.rmtree(page.parent)
+
+    def test_custom_page_cannot_shadow_a_generated_root_file(self) -> None:
+        page = self.root / "content/rss.xml/index.md"
+        page.parent.mkdir(parents=True)
+        page.write_text("# Feed\n", encoding="utf-8")
+        with self.assertRaisesRegex(BuildError, "generated"):
+            self.build()
+        self.assertFalse((self.root / "public").exists())
+
+    def test_article_cannot_use_the_reserved_pagination_route(self) -> None:
+        self.write_post("page.md", "Page", "2026-01-01")
+        with self.assertRaisesRegex(BuildError, "pagination"):
+            self.build()
+
+    def test_reserved_route_checks_ignore_draft_pages(self) -> None:
+        page = self.root / "content/static/index.md"
+        page.parent.mkdir(parents=True)
+        page.write_text(
+            "+++\ndraft = true\n+++\n\n# Draft in a reserved place\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(self.build().posts, 1)
 
     def test_keywords_are_rendered_on_every_page(self) -> None:
         config_path = self.root / "byggleaf.toml"
@@ -1001,6 +1053,49 @@ class BuildTests(unittest.TestCase):
         self.assertTrue((self.root / "public/index.html").is_file())
         self.assertEqual(list(self.root.glob(".byggleaf-public-*")), [])
 
+    def test_build_lock_is_released_after_a_successful_build(self) -> None:
+        self.build()
+        self.assertFalse((self.root / LOCK_FILENAME).exists())
+
+    def test_build_lock_is_released_after_a_failed_build(self) -> None:
+        (self.root / "content/posts/broken.md").write_text(
+            '+++\ntitle = "Broken"\n+++\n', encoding="utf-8"
+        )
+        with self.assertRaises(BuildError):
+            self.build()
+        self.assertFalse((self.root / LOCK_FILENAME).exists())
+
+    def test_concurrent_build_is_refused_without_touching_public(self) -> None:
+        self.build()
+        previous_home = self.read("index.html")
+        with build_lock(self.root):
+            with self.assertRaisesRegex(BuildError, "another build"):
+                self.build()
+        self.assertEqual(self.read("index.html"), previous_home)
+        self.assertFalse((self.root / LOCK_FILENAME).exists())
+
+    def test_stale_build_marker_is_recovered(self) -> None:
+        self.build()
+        marker = self.root / LOCK_FILENAME
+        marker.write_text(
+            '{"pid": 999999, "token": "crashed"}',
+            encoding="utf-8",
+        )
+        with mock.patch(
+            "byggleaf.core.lock.process_exists", return_value=False
+        ):
+            result = self.build()
+        self.assertEqual(result.posts, 1)
+        self.assertFalse(marker.exists())
+
+    def test_keyboard_interrupt_releases_the_build_lock(self) -> None:
+        with mock.patch.object(
+            Builder, "_materialize", side_effect=KeyboardInterrupt
+        ):
+            with self.assertRaises(KeyboardInterrupt):
+                self.build()
+        self.assertFalse((self.root / LOCK_FILENAME).exists())
+
     def test_missing_packaged_stylesheet_is_a_build_error(self) -> None:
         with mock.patch(
             "byggleaf.core.builder.PACKAGE_ASSETS", self.root / "missing"
@@ -1008,6 +1103,7 @@ class BuildTests(unittest.TestCase):
             with self.assertRaisesRegex(BuildError, "stylesheet"):
                 self.build()
 
+    @requires_symlinks
     def test_public_symlink_is_refused(self) -> None:
         outside = self.root / "outside"
         outside.mkdir()
@@ -1015,6 +1111,113 @@ class BuildTests(unittest.TestCase):
         with self.assertRaisesRegex(BuildError, "symlink"):
             self.build()
         self.assertTrue(outside.is_dir())
+
+    @requires_symlinks
+    def test_symlink_in_assets_is_refused_with_its_relative_path(self) -> None:
+        outside = self.root / "outside.txt"
+        outside.write_text("secret", encoding="utf-8")
+        link = self.root / "assets/img/leak.txt"
+        link.symlink_to(outside)
+        with self.assertRaisesRegex(
+            BuildError, r"assets/img/leak\.txt"
+        ):
+            self.build()
+        self.assertFalse((self.root / "public").exists())
+
+    @requires_symlinks
+    def test_symlink_in_static_subdirectory_is_refused(self) -> None:
+        outside = self.root / "outside"
+        outside.mkdir()
+        static = self.root / "static"
+        static.mkdir(exist_ok=True)
+        link = static / "downloads" / "leak"
+        link.parent.mkdir()
+        link.symlink_to(outside, target_is_directory=True)
+        with self.assertRaisesRegex(
+            BuildError, r"static/downloads/leak"
+        ):
+            self.build()
+        self.assertFalse((self.root / "public").exists())
+
+    @requires_symlinks
+    def test_static_directory_itself_cannot_be_a_symlink(self) -> None:
+        outside = self.root / "outside"
+        outside.mkdir()
+        (self.root / "static").rmdir()
+        (self.root / "static").symlink_to(outside, target_is_directory=True)
+        with self.assertRaisesRegex(BuildError, r"static/"):
+            self.build()
+        self.assertEqual(list(outside.iterdir()), [])
+
+    def test_symlink_error_keeps_the_previous_public_tree(self) -> None:
+        self.build()
+        previous_home = self.read("index.html")
+        outside = self.root / "outside.txt"
+        outside.write_text("secret", encoding="utf-8")
+        try:
+            (self.root / "assets/img/leak.txt").symlink_to(outside)
+        except (OSError, NotImplementedError):
+            self.skipTest("symbolic link creation is not permitted on this host")
+
+        with self.assertRaisesRegex(BuildError, "symlink"):
+            self.build()
+        self.assertEqual(self.read("index.html"), previous_home)
+        self.assertFalse((self.root / "public/assets/img/leak.txt").exists())
+
+    def test_symlink_scan_uses_relative_paths_for_files_and_directories(self) -> None:
+        # 真实符号链接需要系统权限；用 is_symlink 的替身把扫描逻辑本身钉住。
+        file_link = self.root / "assets/img/leak.txt"
+        file_link.write_text("x", encoding="utf-8")
+        real_is_symlink = Path.is_symlink
+
+        def fake_file(self: Path) -> bool:
+            return self == file_link or real_is_symlink(self)
+
+        with mock.patch.object(Path, "is_symlink", fake_file):
+            with self.assertRaisesRegex(
+                BuildError, r"assets/img/leak\.txt"
+            ):
+                self.build()
+
+        file_link.unlink()
+        directory_link = self.root / "static" / "downloads" / "leak"
+        directory_link.mkdir(parents=True)
+
+        def fake_directory(self: Path) -> bool:
+            return self == directory_link or real_is_symlink(self)
+
+        with mock.patch.object(Path, "is_symlink", fake_directory):
+            with self.assertRaisesRegex(
+                BuildError, r"static/downloads/leak"
+            ):
+                self.build()
+
+        root_link = self.root / "static"
+
+        def fake_root(self: Path) -> bool:
+            return self == root_link or real_is_symlink(self)
+
+        with mock.patch.object(Path, "is_symlink", fake_root):
+            with self.assertRaisesRegex(BuildError, r"static/"):
+                self.build()
+
+    @unittest.skipUnless(os.name == "nt", "junctions are Windows-specific")
+    def test_junction_in_assets_is_refused(self) -> None:
+        outside = self.root / "outside"
+        outside.mkdir()
+        link = self.root / "assets/img/junction"
+        created = subprocess.run(
+            ["cmd", "/c", "mklink", "/J", str(link), str(outside)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        if created.returncode != 0:
+            self.skipTest("junction creation is not permitted on this host")
+
+        with self.assertRaisesRegex(BuildError, r"assets/img/junction"):
+            self.build()
+        self.assertFalse((self.root / "public").exists())
 
     def test_public_path_that_is_not_a_directory_is_refused(self) -> None:
         (self.root / "public").write_text("x", encoding="utf-8")
@@ -1098,6 +1301,9 @@ class BuildTests(unittest.TestCase):
         result = self.build()
         self.assertEqual(result.posts, 1)
 
+    @unittest.skipIf(
+        os.name == "nt", "a backslash is a path separator on Windows"
+    )
     def test_post_filename_with_backslash_is_rejected(self) -> None:
         (self.root / "content/posts/weird\\name.md").write_text(
             '+++\ntitle = "X"\ndate = 2024-01-01\n+++\n\nBody.\n',

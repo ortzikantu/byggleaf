@@ -59,6 +59,7 @@ GITIGNORE = """\
 public/
 .byggleaf-build-*/
 .byggleaf-public-*/
+.byggleaf-build.lock
 
 # 本地环境与 Python 缓存（花园本身就是 Markdown，不需要提交这些）
 .venv/

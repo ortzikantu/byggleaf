@@ -82,6 +82,20 @@ class CliTests(unittest.TestCase):
         self.assertIsInstance(options, cli.NewOptions)
         self.assertEqual(options.root, Path.cwd())
         self.assertEqual(options.kind, "content")
+        self.assertIsNone(options.title)
+        self.assertIsNone(options.date)
+
+    def test_new_content_accepts_title_and_date(self) -> None:
+        captured: dict[str, object] = {}
+        code = cli.main(
+            ["new", "content", "--title", "A Leaf", "--date", "2026-01-02"],
+            handlers=self.handlers(captured),
+        )
+        self.assertEqual(code, 0)
+        options = captured["new"]
+        self.assertIsInstance(options, cli.NewOptions)
+        self.assertEqual(options.title, "A Leaf")
+        self.assertEqual(options.date, "2026-01-02")
 
     def test_serve_defaults_to_loopback_port_6789(self) -> None:
         captured: dict[str, object] = {}

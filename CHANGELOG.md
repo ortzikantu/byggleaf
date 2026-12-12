@@ -2,6 +2,45 @@
 
 本文件记录 ByggLeaf 的重要变更。版本号的唯一来源是 `pyproject.toml`。
 
+## 0.1.8
+
+### 新增
+
+- 构建互斥：构建开始用 `O_CREAT | O_EXCL` 独占创建 `.byggleaf-build.lock`，
+  同一工作区已有活动构建时立即报错退出。标记记录 PID、主机名与随机令牌；
+  成功、失败和 Ctrl+C 都会清理，进程被强杀留下的标记由下一次构建按 PID
+  存活状态接管。空标记有 60 秒宽限期，远端主机的标记不会被误抢。
+- 符号链接防护：预检扫描 `static/` 与 `assets/` 自身及全部子目录，发现符号
+  链接（含 Windows 目录联接）就终止构建，错误信息给出相对路径
+  （如 `assets/img/leak.txt`），旧 `public/` 保持原样。
+- 统一路由保留字 `core/routes.py`：`assets`、`posts`、`static` 三个顶层目录
+  和根目录的 `index.html`、`404.html`、`robots.txt`、`sitemap.xml`、`rss.xml`
+  不能被自定义页面占用；文章 slug `page` 不能占用 `/posts/page/N/` 分页路径。
+  检查大小写不敏感，并在预检阶段完成。
+- 输出路径冲突检测扩展：除了重复文件，还会拒绝"一个文件同时被当作目录"的
+  路径（如根 `rss.xml` 与页面 `rss.xml/index.html`），不再拖到写盘阶段才失败。
+- `clean` 递归挂载点检查：`public/` 自身或任意深度子目录是挂载点时拒绝清理。
+  同时使用 `os.path.ismount` 与设备号比较，兼顾 Windows 卷挂载/目录联接与
+  POSIX 挂载；`public/` 内的符号链接只删除链接本身。
+- `byggleaf new content` 新增 `--title` 与 `--date`：标题写进 TOML front matter，
+  日期默认今天，支持 `YYYY-MM-DD` 或 ISO 日期时间。文件名改为
+  `日期-slug.md`，标题与文件名独立处理；slug 支持各语言字母数字，纯符号或
+  空白标题回退 `Untitled` / `untitled`，`page` 自动改为 `page-post`。同名文件
+  自动递增，独占创建保证不覆盖已有文章。
+- 新建文章默认 `draft = true`，并继续预置 `updated`、`author`、`license`、
+  `license_url` 等可选字段。
+
+### 修复
+
+- 源码发行包（sdist）现在包含 `.github/`。此前 sdist 带上了 `tests/`，但从
+  sdist 运行测试时架构守卫找不到 `.github/workflows/ci.yml` 而失败。
+- 构建锁标记加入生成的 `.gitignore`，异常退出后不会出现在版本库状态里。
+
+### 变更
+
+- `byggleaf new content` 的摘要新增标题与 `draft` 行；日期默认值从当前日期
+  时间改为当前日期。
+
 ## 0.1.7
 
 ### 新增

@@ -14,4 +14,5 @@ public/
 .preview/
 .byggleaf-build-*/
 .byggleaf-public-*/
+.byggleaf-build.lock
 exampleSite/

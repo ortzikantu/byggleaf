@@ -76,6 +76,8 @@ class CleanOptions:
 class NewOptions:
     root: Path
     kind: str
+    title: str | None = None
+    date: str | None = None
 
 
 @dataclass(frozen=True)
@@ -169,6 +171,20 @@ def build_parser(version: str = "unknown") -> argparse.ArgumentParser:
         choices=("content",),
         help="what to create (currently: content)",
     )
+    new_parser.add_argument(
+        "--title",
+        "-t",
+        metavar="TITLE",
+        default=None,
+        help="article title written to front matter (default: New Article)",
+    )
+    new_parser.add_argument(
+        "--date",
+        "-d",
+        metavar="DATE",
+        default=None,
+        help="article date: YYYY-MM-DD or an ISO date-time (default: today)",
+    )
 
     serve_parser = subparsers.add_parser(
         "serve",
@@ -215,7 +231,9 @@ def _dispatch(args: argparse.Namespace, handlers: Handlers, root: Path) -> int:
     if args.command == "clean":
         return handlers.clean(CleanOptions(root=root))
     if args.command == "new":
-        return handlers.new(NewOptions(root=root, kind=args.kind))
+        return handlers.new(
+            NewOptions(root=root, kind=args.kind, title=args.title, date=args.date)
+        )
     return handlers.serve(ServeOptions(root=root, host=args.host, port=args.port))
 
 

@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import stat
 import tempfile
 import time
 import uuid
@@ -35,6 +36,7 @@ from pathlib import Path
 from .config import DEFAULT_LANGUAGE, Config, compact_url
 from .jinja import TemplateEngine, TemplateError
 from .locales import Locale, LocaleError, load_locale
+from .lock import BuildLockError, build_lock
 from .markdown import (
     Page,
     Post,
@@ -43,11 +45,19 @@ from .markdown import (
     read_front_matter,
     render_page,
 )
+from .routes import (
+    RouteConflictError,
+    check_page_route,
+    check_post_route,
+    find_output_conflict,
+)
 from .seo import SitemapEntry, render_robots, render_rss, render_sitemap
 
 PACKAGE_ASSETS = Path(__file__).resolve().parent.parent / "assets"
 ARCHIVE_POSTS_PER_PAGE = 12
 USER_ASSET_DIRECTORIES = ("img", "video", "audio")
+#: 原样复制到输出里的用户目录；符号链接/目录联接会让构建读到工作区之外的东西。
+SYMLINK_GUARDED_DIRECTORIES = ("static", "assets")
 
 
 class BuildError(RuntimeError):
@@ -124,6 +134,24 @@ def _humanize_route(route: str) -> str:
     return words.title() or "Page"
 
 
+def _is_link_like(path: Path) -> bool:
+    """符号链接与 Windows 目录联接都不该被复制。
+
+    ``Path.is_symlink`` 不识别 Windows junction；两个平台的复制都会跟随
+    它。这里用 reparse 属性把它们一视同仁。
+    """
+
+    if path.is_symlink():
+        return True
+    try:
+        info = path.lstat()
+    except OSError:
+        return False
+    attributes = getattr(info, "st_file_attributes", 0)
+    reparse_flag = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
+    return bool(attributes & reparse_flag)
+
+
 class Builder:
     """渲染位于 ``root`` 的一个 ByggLeaf 项目。"""
 
@@ -183,6 +211,15 @@ class Builder:
     def build(self) -> BuildResult:
         started = time.perf_counter()
 
+        # 整个构建（包括崩溃恢复与发布）都在同一把锁下进行。标记文件用独占
+        # 创建，检测和占用是原子的；被强杀留下的标记会在下一次构建时接管。
+        try:
+            with build_lock(self.root):
+                return self._build_locked(started)
+        except BuildLockError as exc:
+            raise BuildError(str(exc)) from exc
+
+    def _build_locked(self, started: float) -> BuildResult:
         # 先恢复上一次发布中途被强杀留下的临时目录。
         self._recover_publication()
 
@@ -259,7 +296,38 @@ class Builder:
         if not stylesheet.is_file():
             raise BuildError(f"packaged stylesheet is missing: {stylesheet}")
 
+        self._assert_no_symlinks()
         self._assert_replaceable_output()
+
+    def _assert_no_symlinks(self) -> None:
+        """拒绝 ``static/`` 与 ``assets/`` 里的任何符号链接。
+
+        这两个目录会被原样复制进输出；跟随链接等于把工作区之外的文件发布
+        出去，也会让不同机器上的构建结果不一致。目录本身与任意深度的子目录
+        都检查，错误信息给出相对项目根的路径。
+        """
+
+        for name in SYMLINK_GUARDED_DIRECTORIES:
+            directory = self.root / name
+            if _is_link_like(directory):
+                raise BuildError(
+                    f"symlink is not allowed in {name}/: {name} "
+                    "(replace it with a real directory)"
+                )
+            if not directory.is_dir():
+                continue
+            for current, directories, files in os.walk(directory, followlinks=False):
+                directories.sort()
+                files.sort()
+                for entry in (*directories, *files):
+                    candidate = Path(current) / entry
+                    if not _is_link_like(candidate):
+                        continue
+                    relative = candidate.relative_to(self.root).as_posix()
+                    raise BuildError(
+                        f"symlink is not allowed in {name}/: {relative} "
+                        "(replace it with the real file or directory)"
+                    )
 
     def _assert_replaceable_output(self) -> None:
         """public/ 必须可被替换；符号链接和非目录都拒绝。"""
@@ -381,8 +449,10 @@ class Builder:
         for path in sorted(posts_dir.glob("*.md")):
             if not path.is_file():
                 continue
-            if path.stem in {"", ".", ".."} or "\\" in path.stem:
-                raise BuildError(f"{path}: unsafe post filename")
+            try:
+                check_post_route(path.stem, source=path)
+            except RouteConflictError as exc:
+                raise BuildError(str(exc)) from exc
             # 先只读元数据：草稿不必是完整文章，跳过时也不该被校验挡住。
             if not self.include_drafts and is_draft(read_front_matter(path)):
                 continue
@@ -410,6 +480,10 @@ class Builder:
             route = relative.as_posix()
             if not self.include_drafts and is_draft(read_front_matter(path)):
                 continue
+            try:
+                check_page_route(route, source=path)
+            except RouteConflictError as exc:
+                raise BuildError(str(exc)) from exc
             page = render_page(
                 path,
                 route=route,
@@ -593,12 +667,11 @@ class Builder:
     def _assert_unique_outputs(self, files: list[OutputFile]) -> None:
         """两个生成文件占用同一路径时让预检失败。"""
 
-        seen: set[str] = set()
-        for output in files:
-            key = output.relative_path.as_posix()
-            if key in seen:
-                raise BuildError(f"output path conflict: /{key}")
-            seen.add(key)
+        conflict = find_output_conflict(
+            output.relative_path.as_posix() for output in files
+        )
+        if conflict is not None:
+            raise BuildError(conflict)
 
     def _paginate(self, posts: list[Post]) -> list[Pagination]:
         """按配置的每页数量切分归档页。"""

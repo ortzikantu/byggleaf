@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import http.client
+import os
 import re
 import socket
 import tempfile
@@ -85,6 +86,10 @@ class HttpSmokeTests(unittest.TestCase):
 
 
 class ServerErrorPathTests(unittest.TestCase):
+    @unittest.skipIf(
+        os.name == "nt",
+        "Windows SO_REUSEADDR permits a second bind to an active listener",
+    )
     def test_busy_port_raises_server_error(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             blocker = socket.socket()

@@ -1,9 +1,9 @@
 +++
-title = "New Article"
+title = {{title}}
 date = {{date}}
 updated = ""
 author = ""
-draft = false
+draft = true
 license = ""
 license_url = ""
 +++

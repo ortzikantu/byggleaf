@@ -3,6 +3,8 @@ include LICENSE
 include CHANGELOG.md
 include CONTRIBUTING.md
 include pyproject.toml
+# sdist 里带着 tests/；其中架构测试会检查 CI 文件，源码包必须一并包含。
+graft .github
 recursive-include byggleaf/assets *
 recursive-include byggleaf/templates *
 recursive-include byggleaf/resources *

@@ -237,6 +237,12 @@ class StaticAssetTests(unittest.TestCase):
         self.assertTrue((ROOT / "LICENSE").is_file())
         self.assertTrue((ROOT / ".github/workflows/ci.yml").is_file())
 
+    def test_sdist_manifest_includes_the_ci_workflows(self) -> None:
+        # 源码发行包会带上 tests/，而 test_architecture 会检查 CI 文件存在；
+        # sdist 必须同时包含 .github/，否则用户从 sdist 跑测试会失败。
+        manifest = (ROOT / "MANIFEST.in").read_text(encoding="utf-8")
+        self.assertIn("graft .github", manifest)
+
     def test_templates_stay_flat_and_simply_named(self) -> None:
         expected = {
             "base.html",

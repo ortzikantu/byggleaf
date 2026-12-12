@@ -16,6 +16,7 @@ from byggleaf import app
 from byggleaf.core.clean import CleanError
 from byggleaf.core.server import ServerError
 from byggleaf.core.version import VERSION
+from tests.support import requires_symlinks
 
 
 class AppTests(unittest.TestCase):
@@ -86,7 +87,7 @@ class AppTests(unittest.TestCase):
         code, output, error = self.run_app("new", "content")
         self.assertEqual(code, 0, error)
         self.assertIn("Created a new article.", output)
-        self.assertTrue(list((self.root / "content/posts").glob("new-article*.md")))
+        self.assertTrue(list((self.root / "content/posts").glob("*new-article*.md")))
 
         code, output, error = self.run_app("clean")
         self.assertEqual(code, 0, error)
@@ -96,6 +97,32 @@ class AppTests(unittest.TestCase):
         code, output, error = self.run_app("serve")
         self.assertEqual(code, 1)
         self.assertIn("public/ does not exist", error)
+
+    def test_new_writes_the_requested_title_and_date(self) -> None:
+        self.assertEqual(self.run_app("init")[0], 0)
+        code, output, error = self.run_app(
+            "new", "content", "--title", "A Leaf", "--date", "2026-01-02"
+        )
+        self.assertEqual(code, 0, error)
+        article = self.root / "content/posts/2026-01-02-a-leaf.md"
+        self.assertTrue(article.is_file())
+        text = article.read_text(encoding="utf-8")
+        self.assertIn('title = "A Leaf"', text)
+        self.assertIn("date = 2026-01-02", text)
+        self.assertIn("draft = true", text)
+        self.assertIn("A Leaf", output)
+        self.assertIn("2026-01-02", output)
+
+    def test_new_rejects_an_invalid_date(self) -> None:
+        self.assertEqual(self.run_app("init")[0], 0)
+        code, _, error = self.run_app(
+            "new", "content", "--title", "Bad", "--date", "not-a-date"
+        )
+        self.assertEqual(code, 1)
+        self.assertIn("invalid article date", error)
+        self.assertFalse(
+            list((self.root / "content/posts").glob("*-bad.md"))
+        )
 
     def test_build_failure_returns_one_and_reports_errors(self) -> None:
         self.assertEqual(self.run_app("init")[0], 0)
@@ -152,6 +179,7 @@ class AppTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("nothing to do", output)
 
+    @requires_symlinks
     def test_clean_unlinks_a_public_symlink_without_following_it(self) -> None:
         outside = self.root.parent / f"byggleaf-outside-{self.root.name}"
         outside.mkdir()
@@ -180,9 +208,8 @@ class AppTests(unittest.TestCase):
 
     def test_display_prefers_root_relative_paths(self) -> None:
         self.assertEqual(app._display(self.root / "public", self.root), "public")
-        self.assertEqual(
-            app._display(Path("/etc/hostname"), self.root), "/etc/hostname"
-        )
+        outside = self.root.parent / "elsewhere" / "file.txt"
+        self.assertEqual(app._display(outside, self.root), str(outside))
 
     def test_serve_warns_when_baseurl_is_remote(self) -> None:
         self.assertEqual(self.run_app("init")[0], 0)

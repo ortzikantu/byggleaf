@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -91,16 +92,22 @@ def _cmd_new(options: cli.NewOptions) -> int:
     console.heading("new")
 
     try:
-        result = create_article(root)
+        result = create_article(root, title=options.title, date=options.date)
     except (NewError, OSError) as exc:
         errors.error(str(exc))
         return 1
 
     console.item("create", _display(result.path, root))
-    console.item("date", result.published.isoformat(sep=" ", timespec="minutes"))
+    console.item("title", result.title)
+    if isinstance(result.published, dt.datetime):
+        date_text = result.published.isoformat(sep=" ", timespec="minutes")
+    else:
+        date_text = result.published.isoformat()
+    console.item("date", date_text)
+    console.item("draft", "true")
     console.success("Created a new article.")
     console.muted(
-        "Edit the title, author, and body; set updated when you revise it."
+        "Edit the title, author, and body; set draft = false when it is ready."
     )
     return 0
 

@@ -41,7 +41,8 @@ pip install -e .
 mkdir my-garden && cd my-garden
 byggleaf init
 # 编辑 byggleaf.toml 中的 title / baseurl / copyright
-byggleaf new content
+byggleaf new content --title "First leaf" --date 2026-01-02
+# 写完后把 front matter 的 draft 改成 false
 byggleaf build
 byggleaf serve
 ```
@@ -51,6 +52,9 @@ byggleaf serve
 ```bash
 byggleaf clean
 ```
+
+`public/` 自身或任意子目录是挂载点时会拒绝清理，避免递归删掉挂载进来的
+另一块磁盘；符号链接只删除链接本身，不跟随。
 
 `byggleaf serve` 默认在 <http://127.0.0.1:6789/> 预览已经构建好的 `public/`。
 它不会隐式重新构建，也不会启动第二个构建流程。
@@ -73,8 +77,9 @@ byggleaf serve --bind 0.0.0.0
 ## 示例站点
 
 `byggleaf init` 自带一篇示例文章（`content/posts/hello-world.md`）和
-`about`、`statement` 两个独立页面。用 `byggleaf new content` 再补几篇
-即可体验文章列表：在 `/posts/` 按年份分组，每页 12 篇。
+`about`、`statement` 两个独立页面。用 `byggleaf new content` 再补几篇，把生成的
+`draft = true` 改成 `false`（或先用 `byggleaf build --drafts` 预览），即可体验
+文章列表：在 `/posts/` 按年份分组，每页 12 篇。
 
 ```bash
 byggleaf init
@@ -111,9 +116,13 @@ my-garden/
 `init` 只会创建缺失的文件。已有 `byggleaf.toml` 时默认拒绝执行；显式使用
 `byggleaf init --force` 才会覆盖生成的文件（不会删除你的其他内容）。
 
-生成的 `.gitignore` 已经覆盖 `public/`、`.byggleaf-build-*`、`.venv/`、`venv/`、
-`build/`、`dist/`、`__pycache__/` 与编辑器垃圾，所以花园仓库里只有 Markdown、
-配置和媒体进版本库。
+构建期间项目根目录会出现 `.byggleaf-build.lock`，它记录当前构建的 PID；构建
+结束（包括失败和 Ctrl+C）会自动删除。进程被强杀留下标记时，下一次构建会确认
+PID 已不存在并接管，不会永久挡住工作区。
+
+生成的 `.gitignore` 已经覆盖 `public/`、`.byggleaf-build-*`、`.byggleaf-build.lock`、
+`.venv/`、`venv/`、`build/`、`dist/`、`__pycache__/` 与编辑器垃圾，所以花园仓库里
+只有 Markdown、配置和媒体进版本库。
 
 ## 内容约定
 
@@ -147,13 +156,20 @@ front matter 里写错类型不会中断构建：`author` 不是字符串就当�
 新建文章：
 
 ```bash
-byggleaf new content
+byggleaf new content --title "Hello, World" --date 2026-01-02
 ```
 
-会从包内 `resources/article.example.md` 创建 `content/posts/new-article.md`，自动写入当前
-日期时间、标题 `New Article`，并预置 `updated`、`author`、`draft`、
-`license`、`license_url` 全部受支持的字段（值留空，填了就生效）。
-如果文件已存在，会继续创建 `new-article-2.md`，不会覆盖已有文章。
+`--title` 与 `--date` 都可以省略：标题默认 `New Article`，日期默认今天。
+标题写进 TOML front matter 的 `title`，日期写成不带引号的 TOML 日期
+（`date = 2026-01-02`）。文件名与标题独立生成：`日期-slug.md`，例如
+`2026-01-02-hello-world.md`。slug 只保留各语言的字母与数字，空白和标点折叠成
+单个连字符；重音会分解成可读的拉丁字母；纯符号或空白标题回退到 `Untitled` /
+`untitled`；`page` 保留给 `/posts/page/N/` 分页，因此会变成 `page-post`。
+
+生成的文章默认是草稿（`draft = true`），写完后改成 `false` 再构建。同一日期和
+标题再次执行不会覆盖已有文章，而是依次得到 `...-2.md`、`...-3.md`。
+模板来自包内 `resources/article.example.md`，并预置 `updated`、`author`、
+`license`、`license_url` 等受支持字段（值留空，填了就生效）。
 
 按 `date` 倒序生成：
 
@@ -245,6 +261,25 @@ public/404.html
 这些页面**不会**自动进入导航栏。导航栏只有 Home / About 两个链接。
 例如 `content/statement/index.md` 会生成 `/statement/`，但它是隐藏页面。
 
+### 路由保留字
+
+构建器自己占用的顶层路由不能被自定义页面拿去用：
+
+```text
+/assets/     包内样式与用户媒体
+/posts/      文章列表、文章详情与分页
+/static/     static/ 的原样副本
+```
+
+站点根目录还会生成 `index.html`、`404.html`、`robots.txt`、`sitemap.xml` 和
+`rss.xml`，同名目录同样不允许作为页面路由。保留字检查大小写不敏感，Windows
+和 macOS 这类不区分大小写的输出目录不会出现两套结果。冲突在预检阶段报错，
+不会等到写盘时才失败。
+
+文章详情是 `/posts/<文件名>/`，其中 `page` 段保留给 `/posts/page/N/` 分页，
+所以 `content/posts/page.md` 会直接报错；`byggleaf new` 生成的标题会自动避开
+这个保留字。`content/posts/` 整个子树只用于文章，不会被当作自定义页面。
+
 ### 文章底部
 
 每篇文章正文结束之后，自上而下两段，各用一条 1px 细线与正文隔开，没有卡片、
@@ -305,6 +340,11 @@ static/files/notes.pdf    ->  /static/files/notes.pdf
 
 放进独立子目录的好处是不和生成物抢路径：`static/index.html` 只是 `/static/index.html`，
 不会碰到首页，构建期也不需要任何冲突检测。
+
+`static/` 与 `assets/` 里**不允许符号链接**（Windows 目录联接同样拒绝），包括
+子目录里的链接。这两个目录会原样复制进输出，跟随链接等于把工作区之外的文件
+发布出去。构建在预检阶段发现链接就终止，错误信息给出相对路径（如
+`assets/img/leak.txt`），`public/` 保持原样。
 
 ### 站点图标
 
@@ -373,8 +413,10 @@ byggleaf/
 │   ├── config.py
 │   ├── jinja.py
 │   ├── locales.py
+│   ├── lock.py
 │   ├── markdown.py
 │   ├── new.py
+│   ├── routes.py
 │   ├── scaffold.py
 │   ├── seo.py
 │   ├── server.py
@@ -391,7 +433,8 @@ byggleaf/
 app.py  ──>  cli.py
    │           (只依赖标准库)
    └──────>  core/*  ──>  builder / clean / config / markdown / jinja /
-                           locales / new / scaffold / seo / server / version
+                           locales / lock / new / routes / scaffold / seo /
+                           server / version
                            (只依赖标准库 + markdown + jinja2；内部可单向调用)
 ```
 
@@ -491,13 +534,13 @@ Add locales/zh-SG.toml or contribute a translation. Falling back to 'en'.
 生成页面会包含：
 
 ```html
-<meta name="generator" content="ByggLeaf v0.1.4">
+<meta name="generator" content="ByggLeaf v0.1.8">
 ```
 
 以及 footer：
 
 ```html
-<p class="colophon">Built with ByggLeaf v0.1.4. No JavaScript or tracking added by ByggLeaf.</p>
+<p class="colophon">Built with ByggLeaf v0.1.8. No JavaScript or tracking added by ByggLeaf.</p>
 ```
 
 版本号直接来自当前的 `pyproject.toml`，不维护第二份字面量。
@@ -512,8 +555,18 @@ Markdown 的原始 HTML：`<script>`、事件处理器和 `javascript:` 链接�
 
 - **D. 预检**：先校验项目，解析全部文章/页面，并在内存中渲染全部 HTML、
   sitemap 和 RSS；这一步失败时连 staging 目录都不会创建，`public/` 完全不被触碰。
-- **输出路径冲突检测**：预检阶段检查所有生成路径。文章列表与自定义页面
-  争用同一个 `/page/N/` 时直接报错，不会写出其中一个覆盖另一个。
+- **构建互斥**：构建开始先用 `O_CREAT | O_EXCL` 独占创建 `.byggleaf-build.lock`，
+  检测与占用是同一个原子操作。同一工作区已有活动构建时立即报错退出，不碰
+  `public/`；成功、失败和 Ctrl+C 都会在 `finally` 中删除标记。
+- **崩溃标记恢复**：进程被强杀留下的标记记录 PID、主机名与随机令牌。下一次构建
+  发现同机 PID 已不存在时接管；刚创建但还没写完内容的空标记有 60 秒宽限期，
+  不会误删另一个正在启动的构建。远端主机上的标记无法查询 PID，保守地不抢占。
+- **符号链接防护**：预检扫描 `static/` 与 `assets/` 自身及全部子目录，发现符号
+  链接立即终止并报告相对路径，避免把工作区外的文件复制进站点。
+- **输出路径冲突检测**：预检阶段检查所有生成路径，包括"一个文件同时被当成目录"
+  的情况（如根目录 `rss.xml` 与页面 `rss.xml/index.html`）。自定义页面占用
+  `/assets/`、`/static/`、`/posts/` 或根文件名时直接报错，不会写出其中一个覆盖
+  另一个。
 - **A. 原子发布**：预检通过后才写入项目根目录下的 `.byggleaf-build-*` 临时目录。
   全部写入成功后，旧 `public/` 被移到 `.byggleaf-public-*`，新目录再切换为 `public/`。
 - **发布失败恢复**：切换失败时立即把旧 `public/` 恢复；写入过程失败时删除临时目录，
@@ -523,6 +576,9 @@ Markdown 的原始 HTML：`<script>`、事件处理器和 `javascript:` 链接�
   - `public/` 已存在时，清理过期备份；
   - 始终清理 `.byggleaf-build-*` staging 残留。
 - CLI 会明确提示：旧 `public/` 是否保留、是否发布了任何部分结果、下一步该做什么。
+- **clean 安全**：`public/` 自身或任意深度的子目录是挂载点时拒绝清理。检测同时
+  使用 `os.path.ismount` 与设备号比较，覆盖 Windows 卷挂载/目录联接和 POSIX
+  挂载的差异；符号链接只删除链接本身，不进入目标。
 
 可选方案与取舍：
 
@@ -580,14 +636,19 @@ CI 在 Python 3.11 与 3.13 上运行同一套门禁，见
 - 语言文件按规范化标签精确匹配；缺失时构建回退 `en` 并在摘要里记录一行 note
 - 首页显示 `[site].posts_per_page` 篇最近文章；文章列表固定每页 12 篇
 - 文章列表按年份分组，年份复用分区标题样式，跨页时在下一页重复
-- `new content` 从包内模板生成文章并自动写入日期时间
+- `new content` 支持 `--title` / `--date`，文件名使用日期 + 标题 slug，默认草稿
 - 文章 SEO 使用首页同款摘要和可选作者；全站关键词来自 `[site].keywords`
 - 所有页面都有 canonical、OG、description 和 feed 发现链接
 - 构建生成 sitemap.xml、rss.xml、robots.txt 与本地化 404 页面
 - 构建先预检全部内容和模板，再进入 staging；失败时旧 `public/` 保留
+- 构建互斥标记独占创建、并发构建被拒绝、失败/Ctrl+C 后释放、崩溃标记可接管
+- `static/` 与 `assets/` 的符号链接（含子目录）在预检阶段被拒绝并给出相对路径
+- 统一保留路由：`assets` / `posts` / `static` 与根文件名不能被页面占用，
+  文章 slug `page` 不能占用分页路径；文件与目录同名冲突也在预检阶段报错
 - 输出路径冲突在预检阶段报错
 - 发布失败恢复旧 `public/`；下一次构建恢复崩溃残留
-- `byggleaf clean` 删除 `public/`，且不会跟随符号链接
+- `byggleaf clean` 删除 `public/`，递归拒绝挂载点，且不会跟随符号链接
+- sdist 包含 `.github/`，源码包能独立运行测试
 - 构建路由、文章排序、隐藏页面、favicon 行为等端到端结果
 
 ## 部署到 GitHub Pages
@@ -728,57 +789,6 @@ jobs:
 
 `baseurl` 留空只适合本地预览。线上部署留空会让工作流直接失败，因为根相对链接
 在 Pages 的子路径下会全部指错。
-
-## 发布流程
-
-发布是 **tag 驱动** 的持续交付，不提供本地发布脚本。仓库收到 tag push 后自行完成
-校验、构建和 PyPI 发布。
-
-1. 更新 `[project].version`（唯一事实来源）和 `CHANGELOG.md`，提交并推送。
-2. 手动创建并推送 tag：
-
-```bash
-git tag -s v0.1.4 -m "ByggLeaf v0.1.4"
-git push origin v0.1.4
-git push gh v0.1.4
-```
-
-tag 必须用 `-s` 签名；`trunk` 与 tag 都要两边各推一次，GitHub 上的工作流才会发布。
-
-3. tag push 自动触发 [`.github/workflows/publish.yml`](.github/workflows/publish.yml)：
-   - `verify`：校验 tag 与版本、Ruff、mypy、测试与覆盖率、构建、`twine check`、
-     产物检查和 wheel 安装冒烟；
-   - `publish`：通过 PyPI Trusted Publishing 发布；
-   - `release`：创建 GitHub Release 并附带构建产物。
-
-tag 必须是 `v<version>`，例如 `v0.1.0`；版本不一致时工作流会在第一步失败。
-
-### 首次发布配置
-
-在 PyPI 登记 Trusted Publisher：
-
-```text
-Owner:       <GitHub 用户或组织>
-Repository:  <仓库名>
-Workflow:    publish.yml
-Environment: pypi
-```
-
-在 GitHub 仓库创建名为 `pypi` 的 environment。工作流使用 OIDC，不需要保存
-PyPI token。
-
-手动质量门禁仍可单独运行：
-
-```bash
-ruff check .
-mypy byggleaf
-coverage run -m unittest discover -s tests -v
-coverage report
-python -m build
-python -m twine check dist/*
-```
-
-版本号只在 `pyproject.toml` 维护；生成页面、CLI、tag 校验和发布产物都读取同一份值。
 
 ## 贡献
 
